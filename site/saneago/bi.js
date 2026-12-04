@@ -182,177 +182,23 @@ const BI = (() => {
 
   // ---------- mapas ----------
   function desenhaMapa() {
-    const r = B.ultimo, W = 760, H = 700, ctx = contexto();
-    // com a trilha aberta, o mapa aproxima nos municípios do recorte
-    let alvo = B.geo;
-    if (B.trilha.length) {
-      const foco = filtros().foco, porMun = d3.group(E.sistemas, (s) => s.ibge);
-      const sel = B.geo.features.filter((ft) => {
-        const ib = ft.properties.ibge, ss = porMun.get(ib);
-        return ss ? ss.some((s) => A.noFoco(foco, s.codigo, ib, ctx)) : A.noFoco(foco, null, ib, ctx);
-      });
-      if (sel.length) alvo = { type: "FeatureCollection", features: sel };
-    }
-    const proj = d3.geoMercator().fitExtent([[10, 10], [W - 10, H - 10]], alvo);
-    const caminho = d3.geoPath(proj);
-    const centro = new Map(B.geo.features.map((f) => [f.properties.ibge, proj(d3.geoCentroid(f))]));
-    const muns = r.municipios;
-    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Mapa de Goiás">`;
-    const dica = (u) => `${esc(u.nome)}<br>${fmt(u.est.avaliados)} análises · ${fmt(u.est.fora)} acima do VMP · taxa ${pct1(A.taxa(u.est))}<br>${fmt(u.est.sistemas.size)} sistema(s)`;
-    let legenda = "";
-    const taxas = [...(B.mapa === "coropletico" ? unidadesDoMapa().values() : r.unidades.values())].map((u) => A.taxa(u.est)).filter((x) => x != null).sort(d3.ascending);
-    const maxT = d3.quantile(taxas, 0.95) || 0.05;
-    const cor = corTaxa(maxT);
-    const titulo = { simbolos: "Símbolos proporcionais", calor: "Mapa de calor", coropletico: "Coroplético pela taxa de não conformidade" }[B.mapa];
-    $("bi-mapa-titulo").textContent = titulo;
-
-    if (B.mapa === "coropletico") {
-      const uni = unidadesDoMapa();
-      for (const f of B.geo.features) {
-        const ib = f.properties.ibge, u = uni.get(ib);
-        const tx = u ? A.taxa(u.est) : null;
-        svg += `<path class="mun ${tx == null ? "sem" : "dado"}" d="${caminho(f)}" ${tx == null ? "" : `fill="${cor(tx)}"`} data-mun="${ib}"><title>${esc(f.properties.nome)}${u ? ` — ${esc(u.nome)}: taxa ${pct1(tx)} (${fmt(u.est.fora)} de ${fmt(u.est.avaliados)})` : ": sem análise no filtro"}</title></path>`;
-      }
-      $("bi-mapa-sub").textContent = `Cada município recebe a cor da taxa de resultados acima do VMP ${["saneago", "sistema", "municipio"].includes(B.nivel) ? "do próprio município" : `da ${nomeNivel(B.nivel).toLowerCase()} a que pertence`}. Cinza: sem análise no filtro.` +
-        (["saneago", "sistema", "municipio", "regiao"].includes(B.nivel) ? "" : " Município com sistemas em mais de uma unidade fica com a cor da que tem mais análises nele.");
-      legenda = rampa(cor, maxT, "Taxa acima do VMP");
-    } else {
-      for (const f of B.geo.features) svg += `<path class="mun base" d="${caminho(f)}"><title>${esc(f.properties.nome)}</title></path>`;
-    }
-    svg += contornoMsb(caminho);
-
-    if (B.mapa === "simbolos") {
-      const pts = pontosDasUnidades(centro);
-      const maxA = d3.max(pts, (p) => p.u.est.avaliados) || 1;
-      const raio = d3.scaleSqrt().domain([0, maxA]).range([0, B.nivel === "sistema" ? 14 : 26]);
-      pts.sort((a, b) => b.u.est.avaliados - a.u.est.avaliados);
-      for (const p of pts) {
-        const tx = A.taxa(p.u.est);
-        svg += `<circle class="simbolo" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${Math.max(2.5, raio(p.u.est.avaliados)).toFixed(1)}" fill="${tx == null ? "var(--s-nao)" : cor(tx)}" data-chave="${esc(p.u.chave)}" data-nome="${esc(p.u.nome)}"><title>${dica(p.u).replace(/<br>/g, "\n")}</title></circle>`;
-      }
-      $("bi-mapa-sub").textContent = `Um círculo por ${nomeNivel(B.nivel).toLowerCase()}: tamanho = análises avaliadas, cor = taxa de resultados acima do VMP. Clique para detalhar.` +
-        (B.nivel === "sistema" ? " O SISAGUA não traz a localização dos sistemas: eles ficam em espiral em volta do centro do município." : "");
-      legenda = rampa(cor, maxT, "Cor: taxa acima do VMP") + tamanhos(raio, maxA);
-    }
-
-    if (B.mapa === "calor") {
-      const pts = [...muns.values()].filter((u) => u.est.fora && centro.has(u.chave)).map((u) => ({ x: centro.get(u.chave)[0], y: centro.get(u.chave)[1], w: u.est.fora }));
-      if (pts.length) {
-        const dens = d3.contourDensity().x((p) => p.x).y((p) => p.y).weight((p) => p.w).size([W, H]).bandwidth(22).thresholds(14)(pts);
-        const maxD = d3.max(dens, (d) => d.value) || 1;
-        const corD = d3.scaleSequential(d3.interpolateYlOrRd).domain([0, maxD]);
-        svg += `<defs><clipPath id="clip-go"><path d="${caminho({ type: "FeatureCollection", features: B.geo.features })}"/></clipPath></defs><g clip-path="url(#clip-go)">`;
-        for (const d of dens.slice(1)) svg += `<path d="${d3.geoPath()(d)}" fill="${corD(d.value)}" fill-opacity=".75" stroke="none"/>`;
-        svg += `</g>`;
-        legenda = `<div><b>Concentração de resultados acima do VMP</b><svg viewBox="0 0 200 34" width="200"><defs><linearGradient id="g-calor">${d3.range(0, 1.01, 0.1).map((t) => `<stop offset="${t * 100}%" stop-color="${d3.interpolateYlOrRd(t)}"/>`).join("")}</linearGradient></defs><rect width="200" height="12" fill="url(#g-calor)" rx="3"/><text x="0" y="28">menor</text><text x="200" y="28" text-anchor="end">maior</text></svg></div>`;
-      } else legenda = "<div>Nenhum resultado acima do VMP no filtro.</div>";
-      // municípios com dado clicáveis por cima, transparentes
-      for (const f of B.geo.features) { const u = muns.get(f.properties.ibge); if (u) svg += `<path class="mun dado" d="${caminho(f)}" fill="transparent" data-mun="${f.properties.ibge}"><title>${dica(u).replace(/<br>/g, "\n")}</title></path>`; }
-      $("bi-mapa-sub").textContent = "Densidade dos resultados acima do VMP, a partir do centro de cada município (peso = quantidade de resultados acima do VMP).";
-    }
-    svg += rotulosMsb(proj);
-    $("bi-mapa").innerHTML = svg + "</svg>";
-    $("bi-mapa-legenda").innerHTML = legenda + `<div><b>Regiões</b>Linhas tracejadas: limites das Microrregiões de Saneamento Básico (LC estadual nº 182/2023).</div>`;
+    const m = Mapas.desenha({ geo: B.geo, r: B.ultimo, nivel: B.nivel, modo: B.mapa, foco: filtros().foco, ctx: contexto(), msb: E.msb, id: "bi" });
+    $("bi-mapa-titulo").textContent = m.titulo;
+    $("bi-mapa-sub").textContent = m.sub;
+    $("bi-mapa").innerHTML = m.svg;
+    $("bi-mapa-legenda").innerHTML = m.legenda;
     $("bi-mapa").onclick = (e) => {
       const c = e.target.closest("[data-chave]");
       if (c) return detalha(c.dataset.chave, c.dataset.nome);
-      const m = e.target.closest("[data-mun]");
-      if (m) {
-        const ib = m.dataset.mun;
+      const el = e.target.closest("[data-mun]");
+      if (el) {
+        const ib = el.dataset.mun;
         if (!B.ultimo.municipios.has(ib)) return; // município sem análise no recorte (ou fora dele)
         if (["saneago", "sistema", "municipio"].includes(B.nivel)) return detalha(ib, E.municipios.get(ib) || ib, "municipio");
-        const u = B.ultimo.unidades.get(dominante().get(ib)?.chave);
+        const u = B.ultimo.unidades.get(Mapas.dominante(B.ultimo).get(ib)?.chave);
         if (u) detalha(u.chave, u.nome, B.nivel);
       }
     };
-  }
-  // Coroplético: unidade a que cada município pertence (para nível município/sistema/Saneago, o próprio município).
-  function unidadesDoMapa() {
-    const r = B.ultimo, porMun = new Map();
-    if (["saneago", "sistema", "municipio"].includes(B.nivel)) { for (const [ib, u] of r.municipios) porMun.set(ib, u); return porMun; }
-    // município com sistemas em mais de uma unidade (escritório, hierarquia) fica com a unidade que tem mais análises nele
-    for (const [ib, d] of dominante()) { const u = r.unidades.get(d.chave); if (u) porMun.set(ib, u); }
-    return porMun;
-  }
-  // Unidade com mais análises em cada município (guardada no resultado do cálculo).
-  function dominante() {
-    const r = B.ultimo;
-    if (!r.dominante) {
-      r.dominante = new Map();
-      for (const x of r.munUnidades.values()) { const d = r.dominante.get(x.ibge); if (!d || x.est.avaliados > d.w) r.dominante.set(x.ibge, { chave: x.chave, w: x.est.avaliados }); }
-    }
-    return r.dominante;
-  }
-  // Símbolos: posição de cada unidade = centro dos municípios dela (ponderado pelas análises); sistemas em espiral no município.
-  function pontosDasUnidades(centro) {
-    const r = B.ultimo, ctx = contexto(), pts = [];
-    if (B.nivel === "sistema") {
-      const porMun = new Map();
-      for (const u of r.sistemas.values()) { const l = porMun.get(u.ibge) || []; l.push(u); porMun.set(u.ibge, l); }
-      for (const [ib, l] of porMun) {
-        const c = centro.get(ib); if (!c) continue;
-        // sem coordenadas no SISAGUA: espiral em volta do centro do município, mais aberta quando o mapa está aproximado
-        const passo = porMun.size <= 3 ? 22 : 4;
-        l.forEach((u, i) => { const ang = i * 2.39996, d = passo * Math.sqrt(i); pts.push({ u, x: c[0] + d * Math.cos(ang), y: c[1] + d * Math.sin(ang) }); });
-      }
-      return pts;
-    }
-    // cada unidade fica no centro dos seus municípios, ponderado pelas análises dela em cada um
-    const acc = new Map();
-    for (const x of r.munUnidades.values()) {
-      const c = centro.get(x.ibge); if (!c) continue;
-      const a = acc.get(x.chave) || { x: 0, y: 0, w: 0 };
-      const w = x.est.avaliados || 1;
-      a.x += c[0] * w; a.y += c[1] * w; a.w += w;
-      acc.set(x.chave, a);
-    }
-    for (const u of r.unidades.values()) { const a = acc.get(u.chave); if (a) pts.push({ u, x: a.x / a.w, y: a.y / a.w }); }
-    return pts;
-  }
-  function contornoMsb(caminho) {
-    // contorno de cada microrregião = bordas entre municípios de regiões diferentes (traçadas como malha da região)
-    let s = "";
-    for (const r of ["Oeste", "Centro", "Leste"]) {
-      const fs = B.geo.features.filter((f) => E.msb[f.properties.ibge] === r);
-      B.msbGeo ??= {};
-      if (fs.length) s += `<path class="msb" d="${caminho((B.msbGeo[r] ??= uniao(fs)))}"/>`;
-    }
-    return s;
-  }
-  // União aproximada: arestas que não se repetem entre os polígonos da região formam o contorno.
-  function uniao(fs) {
-    const conta = new Map(), arestas = [];
-    const k = (a, b) => `${a[0].toFixed(3)},${a[1].toFixed(3)}|${b[0].toFixed(3)},${b[1].toFixed(3)}`;
-    for (const f of fs) {
-      const polis = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
-      for (const p of polis) for (const anel of p) for (let i = 0; i < anel.length - 1; i++) {
-        const a = anel[i], b = anel[i + 1];
-        const k1 = k(a, b), k2 = k(b, a);
-        conta.set(k1, (conta.get(k1) || 0) + 1); conta.set(k2, (conta.get(k2) || 0) + 1);
-        arestas.push([a, b, k1]);
-      }
-    }
-    const fora = arestas.filter(([, , k1]) => conta.get(k1) === 1);
-    return { type: "MultiLineString", coordinates: fora.map(([a, b]) => [a, b]) };
-  }
-  function rotulosMsb(proj) {
-    let s = "";
-    for (const r of ["Oeste", "Centro", "Leste"]) {
-      const fs = B.geo.features.filter((f) => E.msb[f.properties.ibge] === r);
-      if (!fs.length) continue;
-      const [x, y] = proj(d3.geoCentroid({ type: "FeatureCollection", features: fs }));
-      s += `<text class="rotulo-msb" x="${x}" y="${y}">MSB ${r}</text>`;
-    }
-    return s;
-  }
-  function rampa(cor, max, titulo) {
-    const ticks = [0, max / 2, max];
-    return `<div><b>${titulo}</b><svg viewBox="0 0 200 34" width="200"><defs><linearGradient id="g-taxa">${d3.range(0, 1.01, 0.1).map((t) => `<stop offset="${t * 100}%" stop-color="${cor(t * max)}"/>`).join("")}</linearGradient></defs><rect width="200" height="12" fill="url(#g-taxa)" rx="3"/>${ticks.map((t, i) => `<text x="${(i / 2) * 200}" y="28" text-anchor="${["start", "middle", "end"][i]}">${pct1(t)}${i === 2 ? "+" : ""}</text>`).join("")}</svg></div>`;
-  }
-  function tamanhos(raio, max) {
-    const vals = [max, max / 4, max / 16].map((v) => Math.max(1, Math.round(v)));
-    const R = raio(vals[0]);
-    return `<div><b>Tamanho: análises avaliadas</b><svg viewBox="0 0 200 ${2 * R + 10}" width="200">${vals.map((v) => { const r = Math.max(2.5, raio(v)); return `<circle cx="${R + 2}" cy="${2 * R + 4 - r}" r="${r}" fill="none" stroke="var(--on-3)"/><line x1="${R + 2}" x2="${2 * R + 16}" y1="${2 * R + 4 - 2 * r}" y2="${2 * R + 4 - 2 * r}" stroke="var(--outline)"/><text x="${2 * R + 20}" y="${2 * R + 8 - 2 * r}">${fmt(v)}</text>`; }).join("")}</svg></div>`;
   }
 
   // ---------- gráficos ----------

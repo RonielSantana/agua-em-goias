@@ -281,5 +281,5 @@
   }
 
   return { chaveParam, eTratada, eCaptacao, AVALIACOES, avalia, AGROTOXICOS, agrotoxico, NIVEIS, unidade, niveisDisponiveis,
-    taxa, SUSPEITO, suspeito, registros, noFoco, passa, agrega, LIMITES_VIG, NOMES_VIG, classificaVig, agregaVigilancia, lerHierarquia };
+    taxa, novaEst, somaEst: soma, ibgeDe, SUSPEITO, suspeito, registros, noFoco, passa, agrega, LIMITES_VIG, NOMES_VIG, classificaVig, agregaVigilancia, lerHierarquia };
 });

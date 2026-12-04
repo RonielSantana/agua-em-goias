@@ -181,7 +181,7 @@ section { display: grid; gap: 16px; }
 .matriz td { width: 28px; height: 22px; text-align: center; border-radius: 3px; font-family: var(--mono); }
 .matriz td.vazio { background: var(--surface-2); color: var(--on-3); }
 .vig-tab td.fora { color: var(--bad); font-weight: 500; }
-@media (max-width: 900px) { .mapa-area { grid-template-columns: 1fr; } .duas { grid-template-columns: 1fr; } }
+@media screen and (max-width: 900px) { .mapa-area { grid-template-columns: 1fr; } .duas { grid-template-columns: 1fr; } }
 /* telas estreitas: marca e botões na primeira linha, abas numa linha só que rola de lado */
 @media (max-width: 1000px) {
   .appbar-in { row-gap: 4px; padding-bottom: 4px; }
@@ -194,4 +194,90 @@ section { display: grid; gap: 16px; }
 @media (max-width: 700px) {
   .grade .fixa { min-width: 160px; max-width: 180px; }
   .marca small { display: none; }
+}
+
+/* ---------- relatório ---------- */
+main > section { min-width: 0; }
+.doc section { display: block; }
+@media screen { .doc { overflow-x: auto; } }
+.caixas { display: flex; gap: 16px; flex-wrap: wrap; min-height: 40px; align-items: center; color: var(--on); font-size: 14px; }
+#rel-msg.ruim { color: var(--bad); }
+#rel-msg .ms { font-size: 18px; }
+/* o documento é sempre claro, na tela e no papel */
+.doc {
+  --bg: #ffffff; --surface: #ffffff; --surface-2: #f8fafd; --surface-3: #e9eef6;
+  --on: #1f1f1f; --on-2: #444746; --on-3: #747775; --outline: #c4c7c5; --outline-2: #e1e3e1;
+  --primary: #0b57d0; --bad: #b3261e; --s-nao: #e8eaed; --ok-c: #c4eed0;
+  color-scheme: light; background: #fff; color: var(--on);
+  max-width: 210mm; margin: 0 auto; padding: 18mm 16mm; box-shadow: var(--shadow-1); border-radius: 4px;
+  font: 10.5pt/1.5 var(--font-text); print-color-adjust: exact; -webkit-print-color-adjust: exact;
+}
+.doc h1 { font: 500 28pt/1.15 var(--font); margin: 0 0 8mm; color: #041e49; }
+.doc h2 { font: 500 17pt/1.2 var(--font); color: #0b57d0; margin: 0 0 4mm; padding-bottom: 2mm; border-bottom: 2px solid #d3e3fd; }
+.doc h3 { font: 500 13pt/1.3 var(--font); margin: 4mm 0 2mm; }
+.doc h4 { font: 500 12pt/1.3 var(--font); margin: 0 0 2mm; color: #041e49; }
+.doc h5 { font: 500 10.5pt/1.3 var(--font); margin: 4mm 0 1.5mm; color: var(--on-2); }
+.doc p { margin: 0 0 2.5mm; text-align: justify; hyphens: auto; }
+.doc a { color: inherit; }
+.doc .sec { margin-top: 12mm; }
+.capa { min-height: 240mm; display: flex; flex-direction: column; justify-content: center; }
+.capa-topo { font: 500 10pt var(--font); color: var(--on-3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 18mm; }
+.capa-abr { font: 500 18pt/1.3 var(--font); margin: 0 0 2mm; }
+.capa-per { font-size: 13pt; color: var(--on-2); margin: 0 0 14mm; }
+.capa-pe { margin-top: auto; color: var(--on-3); font-size: 9.5pt; }
+.filtros-doc { display: grid; grid-template-columns: 34mm 1fr; gap: 1.5mm 4mm; margin: 0 0 4mm; }
+.filtros-doc dt { color: var(--on-3); } .filtros-doc dd { margin: 0; }
+.sumario { margin-top: 12mm; }
+.sumario ol { padding-left: 6mm; margin: 0; } .sumario > ol > li { margin: 2mm 0; font-weight: 500; }
+.sumario ol ol { font-weight: 400; columns: 2; font-size: 9.5pt; }
+.nota-doc { color: var(--on-3); font-size: 9pt; }
+.aviso-doc { background: #fff8e1; border-left: 3px solid #f9ab00; padding: 2mm 3mm; }
+.vazio { color: var(--on-3); font-style: italic; }
+.kpis-doc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin: 0 0 5mm; }
+.kpis-doc div { background: var(--surface-2); border: 1px solid var(--outline-2); border-radius: 3mm; padding: 2.5mm 3mm; }
+.kpis-doc small { display: block; color: var(--on-2); font-size: 8.5pt; }
+.kpis-doc b { display: block; font: 500 17pt/1.2 var(--font); }
+.kpis-doc span { color: var(--on-3); font-size: 8.5pt; }
+.tab-doc { width: 100%; border-collapse: collapse; font-size: 8.8pt; margin: 1mm 0 4mm; }
+.tab-doc th { text-align: left; font-weight: 500; color: var(--on-2); background: var(--surface-3); padding: 1.2mm 1.6mm; border-bottom: 1px solid var(--outline); }
+.tab-doc td { padding: 1mm 1.6mm; border-bottom: 1px solid var(--outline-2); vertical-align: top; }
+.tab-doc .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tab-doc.lista-doc { font-size: 8pt; }
+.tab-doc .fora, .tab-doc b.fora { color: var(--bad); }
+.tab-doc.vig-doc td.num { font-size: 7.8pt; white-space: normal; }
+.glossario { display: grid; grid-template-columns: 40mm 1fr; gap: 1.5mm 4mm; }
+.glossario dt { font-weight: 500; } .glossario dd { margin: 0; }
+.figura-mapa { margin: 0 0 8mm; }
+.figura-mapa figcaption { margin-bottom: 2mm; } .figura-mapa figcaption b { display: block; font: 500 12pt var(--font); }
+.figura-mapa figcaption span { color: var(--on-2); font-size: 9pt; }
+.mapa-doc .mapa svg { display: block; margin: 0 auto; max-height: 168mm; }
+.mapa-doc .mapa-legenda { display: flex; flex-wrap: wrap; gap: 3mm 10mm; margin-top: 3mm; font-size: 8.5pt; }
+.mapa-doc .mapa-legenda > div { max-width: 90mm; }
+.grupo-doc { margin-top: 4mm; }
+.grupo-params { margin-top: 10mm; color: #0b57d0; }
+.param { margin-top: 7mm; padding-top: 3mm; border-top: 1px solid var(--outline-2); }
+.param .etq { font: 500 8.5pt var(--font-text); background: #e6f4ea; color: #137333; border-radius: 2mm; padding: .3mm 2mm; vertical-align: middle; }
+.serie-doc { margin: 1mm 0 3mm; } .serie { width: 100%; height: auto; display: block; }
+.serie text { font-size: 9px; fill: var(--on-3); } .serie .t-taxa { fill: #b3261e; }
+.barra-serie { fill: #c2d7f9; } .linha-serie { fill: none; stroke: #d93025; stroke-width: 1.5; } .ponto-serie { fill: #d93025; }
+@media screen and (max-width: 900px) { .doc { padding: 6mm 4mm; } .kpis-doc { grid-template-columns: 1fr 1fr; } }
+
+/* papel: só o documento, A4, numeração no rodapé */
+@media print {
+  @page { size: A4; margin: 15mm 14mm 17mm; @bottom-left { content: "Controle semestral · Saneago · SISAGUA"; font: 8pt Roboto, sans-serif; color: #747775; } @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 8pt Roboto, sans-serif; color: #747775; } }
+  @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
+  body { background: #fff !important; }
+  /* só quando a aba Relatório está aberta; nas outras abas a impressão segue como a tela */
+  body:has([data-painel="relatorio"]:not([hidden])) :is(.appbar, .nao-imprime, [data-painel]:not([data-painel="relatorio"]), dialog, #acesso, #carregando) { display: none !important; }
+  main { padding: 0; max-width: none; display: block; }
+  .doc { max-width: none; margin: 0; padding: 0; box-shadow: none; border-radius: 0; }
+  .capa { min-height: 255mm; break-after: page; }
+  .sumario { margin-top: 0; break-after: page; }
+  .doc .sec { margin-top: 0; break-before: page; }
+  .doc h2, .doc h3, .doc h4, .doc h5 { break-after: avoid; }
+  .tab-doc thead { display: table-header-group; }
+  .tab-doc tr, .kpis-doc div, .serie-doc { break-inside: avoid; }
+  .figura-mapa { break-inside: avoid; break-before: page; }
+  .figura-mapa:first-of-type { break-before: auto; }
+  .param { break-inside: auto; }
 }

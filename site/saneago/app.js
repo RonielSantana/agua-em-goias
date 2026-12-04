@@ -385,6 +385,7 @@ function mostraAba(aba) {
   if (aba === "lacunas") desenhaLacunas();
   if (aba === "banco") desenhaBanco();
   if (aba === "bi") BI.abre();
+  if (aba === "relatorio") Rel.abre();
   history.replaceState(null, "", "#" + aba);
 }
 function eventos() {
@@ -446,7 +447,7 @@ function eventos() {
     recalculaBanco();
     $("carregando").hidden = true;
     $("sub-marca").textContent = `${fmt(E.sistemas.length)} sistemas da Saneago · SISAGUA de ${E.atualizado ? new Date(E.atualizado).toLocaleDateString("pt-BR") : "—"}`;
-    mostraAba(["#banco", "#bi"].includes(location.hash) ? location.hash.slice(1) : "lacunas");
+    mostraAba(["#banco", "#bi", "#relatorio"].includes(location.hash) ? location.hash.slice(1) : "lacunas");
   } catch (e) {
     document.body.classList.remove("bloqueado");
     $("carregando").hidden = true;

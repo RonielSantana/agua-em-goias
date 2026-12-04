@@ -59,7 +59,13 @@ Página separada do painel, com a mesma senha, para o controle semestral dos sis
   Resultado 100 vezes o VMP ou mais aparece com ⚠ (quase sempre erro de lançamento no SISAGUA), mas conta como está.
 - **Hierarquia**: na aba Banco, *Baixar modelo* traz todos os sistemas; preenchida a superintendência, a regional
   e o distrito, *Importar* acrescenta esses níveis ao BI. Ela vai junto no banco exportado.
-- Próximas fases: leitura dos PDFs do formulário semestral e relatório configurável.
+- **Relatório**: escolhe abrangência (Saneago inteira ou uma superintendência, regional, região, distrito, município
+  ou sistema), detalhamento, período, pontos (água tratada, captação ou os dois), parâmetros (todos, um grupo,
+  agrotóxicos por classe ou grupo químico, ou uma lista), todos os resultados ou só os acima do VMP, vigilância e
+  mapas. Gera um documento A4 com capa, sumário, método, resumo, entrega dos semestrais, mapas, grupos, resultados
+  acima do VMP, parâmetro a parâmetro, vigilância e anexos; *Imprimir* salva em PDF. Toda frase sai dos números do
+  recorte. Quando a lista de cada resultado passa de 15 mil linhas, ela vai para o CSV com todos os resultados.
+- Próxima fase: leitura dos PDFs do formulário semestral.
 
 | Arquivo | Para quê |
 |---|---|
@@ -67,6 +73,9 @@ Página separada do painel, com a mesma senha, para o controle semestral dos sis
 | `site/saneago/motor.js` | regras (semestre exigível, situação, cobertura, banco), testadas com `node --test test/` |
 | `site/saneago/analise.js` | agregação do BI e do relatório (níveis, filtros, conformidade, agrotóxicos, vigilância, hierarquia), testada com `node --test test/` |
 | `site/saneago/bi.js` | a aba BI (D3) |
+| `site/saneago/mapas.js` | os três mapas (D3), usados pelo BI e pelo relatório |
+| `site/saneago/relatorio-dados.js` | conteúdo do relatório (números, séries, frases), testado com `node --test test/` |
+| `site/saneago/relatorio.js` | a aba Relatório: formulário, documento e CSV |
 | `site/saneago/geo/` | malha dos municípios de Goiás (IBGE) e microrregiões de saneamento (LC estadual nº 182/2023) |
 | `site/saneago/app.js` | a página |
 

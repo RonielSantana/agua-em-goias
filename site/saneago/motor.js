@@ -201,7 +201,7 @@
     const q = (v) => {
       let s = v == null ? "" : String(v);
       // texto que começa com = + - @ viraria fórmula no Excel (nomes vindos de planilha importada); números ficam como estão
-      if (/^[=+\-@]/.test(s) && !/^-?\d[\d.,]*$/.test(s)) s = "'" + s;
+      if (/^[=+\-@\t\r]/.test(s) && !/^-?\d[\d.,]*$/.test(s)) s = "'" + s;
       return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     return "﻿" + linhasCsv.map((l) => l.map(q).join(";")).join("\r\n");

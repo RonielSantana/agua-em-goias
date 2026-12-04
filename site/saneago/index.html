@@ -14,6 +14,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="motor.js"></script>
 <script src="analise.js"></script>
+<script src="mapas.js"></script>
 </head>
 <body class="bloqueado">
 
@@ -40,7 +41,7 @@
       <button class="aba ativa" role="tab" data-aba="lacunas"><span class="ms">grid_on</span>Lacunas</button>
       <button class="aba" role="tab" data-aba="pdf" disabled title="Fase 2: aguardando PDFs de exemplo"><span class="ms">picture_as_pdf</span>Completar por PDF</button>
       <button class="aba" role="tab" data-aba="bi"><span class="ms">monitoring</span>BI</button>
-      <button class="aba" role="tab" data-aba="relatorio" disabled title="Fase 4"><span class="ms">description</span>Relatório</button>
+      <button class="aba" role="tab" data-aba="relatorio"><span class="ms">description</span>Relatório</button>
       <button class="aba" role="tab" data-aba="banco"><span class="ms">database</span>Banco de dados</button>
     </nav>
     <div class="acoes">
@@ -169,6 +170,58 @@
   </section>
 
   <!-- ===== Banco de dados ===== -->
+  <section data-painel="relatorio" hidden>
+    <div class="cartao nao-imprime" id="rel-form">
+      <div class="cartao-cab"><div><h2>Montar o relatório</h2><p class="sub">Escolha o recorte e o nível de detalhe. O relatório sai nesta página; depois é só <b>Imprimir → Salvar como PDF</b>.</p></div></div>
+      <div class="barra">
+        <label class="campo">Abrangência<select id="rel-abr-nivel"></select></label>
+        <label class="campo busca">Qual<select id="rel-abr-unidade" disabled></select></label>
+        <label class="campo">Detalhar por<select id="rel-quebra"></select></label>
+        <label class="campo">De<select id="rel-ano-ini"></select></label>
+        <label class="campo">Até<select id="rel-ano-fim"></select></label>
+      </div>
+      <div class="barra">
+        <div class="campo">Pontos
+          <div class="seg" id="rel-pontos"><button data-v="tratada" class="ativo">Água tratada</button><button data-v="captacao" title="Água bruta: o VMP serve só de comparação">Captação</button><button data-v="todos">Todos</button></div>
+        </div>
+        <div class="campo">Resultados
+          <div class="seg" id="rel-dados"><button data-v="todos" class="ativo">Todos</button><button data-v="fora">Só acima do VMP</button></div>
+        </div>
+        <label class="campo">Origem<select id="rel-origem"><option value="todas">SISAGUA e PDF</option><option value="SISAGUA">Só SISAGUA</option><option value="PDF">Só PDF</option></select></label>
+        <label class="caixa campo-caixa"><input type="checkbox" id="rel-vig" checked> Vigilância (Secretaria de Saúde), no mesmo nível</label>
+      </div>
+      <div class="barra">
+        <div class="campo">Parâmetros
+          <div class="seg" id="rel-pmodo"><button data-v="todos" class="ativo">Todos</button><button data-v="grupo">Um grupo</button><button data-v="agro">Agrotóxicos</button><button data-v="lista">Escolher</button></div>
+        </div>
+        <label class="campo" id="rel-c-grupo" hidden>Grupo<select id="rel-grupo"></select></label>
+        <label class="campo" id="rel-c-classe" hidden>Classe<select id="rel-classe"></select></label>
+        <label class="campo" id="rel-c-gquim" hidden>Grupo químico<select id="rel-gquim"></select></label>
+        <label class="campo busca" id="rel-c-param" hidden>Parâmetros (um ou mais)
+          <input id="rel-param" list="rel-params-lista" placeholder="Digite e escolha um parâmetro">
+          <datalist id="rel-params-lista"></datalist>
+        </label>
+      </div>
+      <div class="chips" id="rel-chips"></div>
+      <div class="barra">
+        <div class="campo">Mapas
+          <div class="caixas" id="rel-mapas">
+            <label class="caixa"><input type="checkbox" value="simbolos" checked> Símbolos proporcionais com cor</label>
+            <label class="caixa"><input type="checkbox" value="calor" checked> Mapa de calor</label>
+            <label class="caixa"><input type="checkbox" value="coropletico" checked> Coroplético pela taxa de não conformidade</label>
+          </div>
+        </div>
+      </div>
+      <div class="barra">
+        <button class="btn primario" id="rel-gerar"><span class="ms">description</span>Gerar relatório</button>
+        <button class="btn" id="rel-imprimir" disabled><span class="ms">print</span>Imprimir / salvar PDF</button>
+        <button class="btn" id="rel-csv" disabled title="Todos os resultados do recorte, um por linha"><span class="ms">download</span>CSV com todos os resultados</button>
+      </div>
+      <div id="rel-msg" class="sub" role="status"></div>
+    </div>
+    <div id="rel-doc"></div>
+  </section>
+
   <section data-painel="banco" hidden>
     <div class="cartao">
       <div class="cartao-cab"><div><h2>Banco de dados do complemento</h2>
@@ -211,5 +264,7 @@
 
 <script src="app.js"></script>
 <script src="bi.js"></script>
+<script src="relatorio-dados.js"></script>
+<script src="relatorio.js"></script>
 </body>
 </html>

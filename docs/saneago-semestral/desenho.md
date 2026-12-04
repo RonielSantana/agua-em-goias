@@ -92,7 +92,12 @@ Rascunho de desenho, 04/12/2026. Área nova do site (`site/saneago/`), atrás da
    (testada), aba em `site/saneago/bi.js`. Escolhas: a trilha inteira filtra (região › escritório não mostra o
    escritório fora da região); sistemas sem coordenada no SISAGUA ficam em espiral no centro do município;
    resultado ≥ 100 × VMP é marcado como provável erro de lançamento, sem deixar de contar.
-4. **Relatório** (C6), usando o mesmo motor do BI.
+4. **Relatório** (C6), usando o mesmo motor do BI. Feito: conteúdo em `site/saneago/relatorio-dados.js` (testado),
+   documento em `site/saneago/relatorio.js`, mapas em `site/saneago/mapas.js` (os mesmos do BI). Escolhas: a
+   cobertura dos semestrais vale para todos os parâmetros, qualquer que seja o filtro; a lista de cada resultado
+   entra no documento até 15 mil linhas e, acima disso, vai para o CSV; com detalhamento "Saneago", os mapas descem
+   a município; na captação o VMP aparece como comparação. Conferido em PDF (Edge) com Saneago por região, uma
+   região por município, herbicidas, um sistema com lista completa e captação.
 
 As fases 2 e 3 podem andar em paralelo depois da 1.
 
