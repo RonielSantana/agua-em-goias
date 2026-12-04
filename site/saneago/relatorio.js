@@ -151,7 +151,7 @@ const Rel = (() => {
       if (!A.passa(r, origem, rel.f, ctx)) continue;
       const ibge = A.ibgeDe(r, ctx), s = ctx.sistemas.get(r.forma), aval = A.avalia(r.resultado, r.vmp), razao = r.vmp && aval !== "abaixoLD" ? r.resultado / r.vmp : null;
       linhas.push([r.ano, r.semestre, String(r.data || "").slice(0, 10), r.forma, s?.nome || "", ibge, E.municipios.get(ibge) || "", A.unidade(rel.quebra, r.forma, ibge, ctx)[1], r.ponto, r.grupo, r.parametro, A.agrotoxico(r.parametro)?.classe || "",
-        n(r.resultado), n(r.vmp), r.unidade || "", SITUACAO[aval], razao == null ? "" : razao.toFixed(3).replace(".", ","), aval === "fora" && A.suspeito(razao) ? "sim" : "", origem]);
+        n(r.resultado), n(r.vmp), r.unidade || "", SITUACAO[aval], razao == null ? "" : razao.toFixed(3).replace(".", ","), aval === "fora" && A.suspeito(razao) ? "sim" : "", r.origem?.tipo || origem]);
     }
     baixa(new Blob([M.csv([cab, ...linhas])], { type: "text/csv;charset=utf-8" }), `resultados-semestral-${slug(rel.abrangencia.curto)}-${rel.op.anoIni}-${rel.op.anoFim}.csv`);
   }
@@ -178,7 +178,7 @@ const Rel = (() => {
       `<h3>Recorte</h3><dl class="filtros-doc">${filtros.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` +
       `<h3>Fontes</h3>` + paragrafos([
         `Controle semestral e vigilância do SISAGUA, publicados no portal de dados abertos do Ministério da Saúde, na versão baixada em ${rel.atualizado ? new Date(rel.atualizado).toLocaleDateString("pt-BR") : "—"}. Sistemas da Saneago pelo cadastro do SISAGUA de ${E.ultimoAnoCadastro}.`,
-        nPdf ? `Este navegador tem ${fmt(nPdf)} resultados do complemento por PDF (formulário semestral do SISAGUA). Eles só valem para os semestres que não estão no SISAGUA e aparecem com a origem "PDF".` : "Não há complemento por PDF neste navegador: todos os resultados vêm do SISAGUA.",
+        nPdf ? `Este navegador tem ${fmt(nPdf)} resultados do complemento (formulário semestral do SISAGUA em PDF e planilhas do laboratório). Eles só valem para os semestres que não estão no SISAGUA e aparecem com a origem "PDF" ou "Laboratório".` : "Não há complemento neste navegador: todos os resultados vêm do SISAGUA.",
         `Regiões são as Microrregiões de Saneamento Básico (Lei Complementar estadual nº 182/2023). O escritório regional é o informado no SISAGUA${Object.keys(E.banco.hierarquia || {}).length ? "; superintendência, regional e distrito vêm da planilha importada na aba Banco" : ""}.`,
       ]) +
       `<h3>Regras</h3>` + paragrafos([

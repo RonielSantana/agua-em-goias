@@ -121,7 +121,7 @@
   }
 
   // Filtros: { anoIni, anoFim, semestre, pontos: "tratada"|"captacao"|"todos", grupo, classe, grupoQuimico,
-  //            params: Set de chaves, origem: "todas"|"SISAGUA"|"PDF", foco: {nivel, chave} ou lista deles (a trilha inteira), sistemas: Set }
+  //            params: Set de chaves, origem: "todas"|"SISAGUA"|"PDF" (o complemento: PDF e laboratório), foco: {nivel, chave} ou lista deles (a trilha inteira), sistemas: Set }
   // Está no foco? O foco pode ser um passo só ou a trilha inteira (todos os passos valem juntos).
   function noFoco(foco, forma, ibge, ctx) {
     if (!foco) return true;
@@ -186,7 +186,7 @@
       if (aval === "fora") {
         const razao = r.vmp ? r.resultado / r.vmp : null, sus = suspeito(razao);
         if (sus) { suspeitos++; p.suspeitos = (p.suspeitos || 0) + 1; }
-        foras.push({ ...r, ibge, origem, razao, suspeito: sus, unidadeChave: uk, unidadeNome: un });
+        foras.push({ ...r, ibge, origem: r.origem?.tipo || origem, razao, suspeito: sus, unidadeChave: uk, unidadeNome: un });
       }
     }
     // nome do parâmetro = grafia mais usada

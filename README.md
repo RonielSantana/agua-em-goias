@@ -52,6 +52,17 @@ Página separada do painel, com a mesma senha, para o controle semestral dos sis
   e desde 2014, agrupada por município ou escritório regional; exporta os faltantes em CSV. "Completo" segue a
   frequência mínima de cada grupo na Portaria GM/MS nº 888/2021 (subprodutos da desinfecção anuais em SAA de
   manancial subterrâneo com menos de 50 mil habitantes; o resto, semestral).
+- **Completar**, com PDF do SISAGUA: escolhe ou arrasta os PDFs do formulário "Controle Semestral – SAA" do SISAGUA (um por
+  ETA/UTA e semestre). A leitura é feita no navegador: tira o sistema, o semestre e, por ponto, cada parâmetro com
+  data da coleta, resultado (caixa "< LD" ou "< LQ" vira −1, como no SISAGUA), VMP, LD e LQ. Mostra os registros e
+  os avisos de cada arquivo (data sem resultado, resultado sem data, arquivo corrompido) e só grava os marcados.
+  Nome e cargo do responsável não são lidos.
+- **Completar**, com planilhas do laboratório: escolhe a pasta de relatórios RLQA051 (.xls) e a página lê cada roteiro
+  no navegador. Os nomes dos parâmetros saem como o SISAGUA grava, e entram só os parâmetros e pontos do controle
+  semestral ("Não Detectado" vira −1; cloro, coliformes, cor aparente e temperatura ficam de fora). Cada ponto do
+  laboratório é ligado a um sistema do SISAGUA na tabela; quando o nome do ponto bate com o de um sistema, a ligação
+  vem sugerida e precisa ser aceita. O vínculo fica no banco (só o número do ponto) e vale nas próximas planilhas.
+  A matrícula de quem analisou não é lida.
 - **Banco de dados**: os registros que completam os semestres faltantes ficam só no navegador; *Exportar banco*
   gera um `.json` que se importa da próxima vez. Semestre que passa a existir no SISAGUA deixa de usar o complemento.
 - **BI**: indicadores, tendência por semestre, grupos e parâmetros acima do VMP, ranking que desce de nível com um
@@ -67,12 +78,15 @@ Página separada do painel, com a mesma senha, para o controle semestral dos sis
   mapas. Gera um documento A4 com capa, sumário, método, resumo, entrega dos semestrais, mapas, grupos, resultados
   acima do VMP, parâmetro a parâmetro, vigilância e anexos; *Imprimir* salva em PDF. Toda frase sai dos números do
   recorte. Quando a lista de cada resultado passa de 15 mil linhas, ela vai para o CSV com todos os resultados.
-- Próxima fase: leitura dos PDFs do formulário semestral.
 
 | Arquivo | Para quê |
 |---|---|
 | `scripts/saneago.mjs` | junta os municípios e grava `saneago-sistemas`, `saneago-semestral` e `saneago-vigilancia` em `site/dados/` |
 | `site/saneago/motor.js` | regras (semestre exigível, situação, cobertura, banco), testadas com `node --test test/` |
+| `site/saneago/leitor-pdf.js` | leitor do formulário semestral em PDF (pdf.js); a análise é pura e testada |
+| `site/saneago/completar-pdf.js` | aba Completar, cartão do PDF: conferência e gravação no banco |
+| `site/saneago/leitor-lab.js` | leitor das planilhas do laboratório (RLQA051): nomes, unidades, tipo de ponto e sugestão de sistema; testado |
+| `site/saneago/completar-lab.js` | aba Completar, cartão das planilhas: vínculo ponto → sistema e gravação no banco |
 | `site/saneago/analise.js` | agregação do BI e do relatório (níveis, filtros, conformidade, agrotóxicos, vigilância, hierarquia), testada com `node --test test/` |
 | `site/saneago/bi.js` | a aba BI (D3) |
 | `site/saneago/mapas.js` | os três mapas (D3), usados pelo BI e pelo relatório |

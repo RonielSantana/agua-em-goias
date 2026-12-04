@@ -281,3 +281,26 @@ main > section { min-width: 0; }
   .figura-mapa:first-of-type { break-before: auto; }
   .param { break-inside: auto; }
 }
+
+/* completar por PDF */
+.etiqueta { display: inline-block; padding: 2px 10px; border-radius: 10px; font-weight: 500; font-size: 12px; white-space: nowrap; }
+.zona-pdf { display: grid; justify-items: center; gap: 4px; padding: 28px 16px; border: 2px dashed var(--outline); border-radius: var(--r-lg); cursor: pointer; text-align: center; color: var(--on-2); }
+.zona-pdf .ms { font-size: 36px; color: var(--primary); }
+.zona-pdf b { color: var(--primary); }
+.zona-pdf:hover, .zona-pdf.sobre { background: var(--primary-c); border-color: var(--primary); }
+.zona-pdf.ocupada { opacity: .6; pointer-events: none; }
+.zona-pdf:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+.pdf-tabela td { vertical-align: top; }
+.pdf-tabela .pdf-arq { max-width: 260px; overflow-wrap: anywhere; font-size: 12px; color: var(--on-2); }
+.pdf-tabela .link { border: 0; background: none; padding: 0; cursor: pointer; color: var(--primary); font: inherit; text-align: left; }
+.pdf-tabela .link:hover { text-decoration: underline; }
+.pdf-tabela tr.pdf-det > td { background: var(--surface-2); }
+.pdf-avisos { margin: 8px 0; padding-left: 18px; color: var(--warn); font-size: 12px; }
+.pdf-regs { margin-top: 8px; font-size: 12px; min-width: 640px; }
+.pdf-regs th { position: static; }
+
+/* Completar com planilhas do laboratório */
+.lab-ponto { min-width: 16rem; }
+#lab-tabela select { max-width: 18rem; }
+#lab-planilhas { margin: 0 0 .75rem; }
+.lab-avisos summary { cursor: pointer; margin-top: .5rem; }

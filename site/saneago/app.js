@@ -182,7 +182,7 @@ function desenhaGrafico() {
     return c;
   });
   $("sub-grafico").textContent = `Sistemas exigíveis em cada semestre, pela situação. Último semestre exigível em ${E.hoje.toLocaleDateString("pt-BR")}: ${E.ultimo.chave}.`;
-  $("legenda").innerHTML = ["completo", "incompleto", "ausente"].map((k) => `<span><i style="background:var(--s-${k})"></i>${M.SITUACOES[k]}</span>`).join("") + `<span><i style="background:var(--s-nao);box-shadow:inset 0 0 0 2px var(--s-pdf)"></i>Com dado de PDF</span>`;
+  $("legenda").innerHTML = ["completo", "incompleto", "ausente"].map((k) => `<span><i style="background:var(--s-${k})"></i>${M.SITUACOES[k]}</span>`).join("") + `<span><i style="background:var(--s-nao);box-shadow:inset 0 0 0 2px var(--s-pdf)"></i>Com dado do complemento</span>`;
   const W = 1000, H = 220, m = { t: 10, r: 10, b: 34, l: 40 };
   const max = Math.max(1, ...cont.map((c) => c.total));
   const bw = (W - m.l - m.r) / sems.length;
@@ -226,7 +226,7 @@ function desenhaGrade() {
     for (const l of ls) {
       const { s } = l;
       partes.push(`<tr><td class="fixa" title="${esc(s.nome)}">${esc(s.nome)}<span class="cod">${s.codigo} · ${esc(l.mun)}${s.etas.length ? " · ETA " + esc(s.etas.slice(0, 2).join(", ")) : ""}</span></td><td>${s.tipo}</td><td class="num">${fmt(s.anos[E.ultimoAnoCadastro] ?? null)}</td><td class="anos">${l.anos.length ? l.anos.join(" ") : "nenhum"}</td><td>${barra(l.c5)}</td><td>${barra(l.c10)}</td>${l.cel.map((c, i) => {
-        const pdf = c.p && c.p.origens.has("PDF");
+        const pdf = c.p && [...c.p.origens].some((o) => o !== "SISAGUA"); // PDF ou laboratório
         const cls = `q ${c.situacao}${pdf ? " pdf" : ""}${c.p && !c.exigivel ? " fora" : ""}`;
         return `<td class="c"><button class="${cls}" data-l="${idx}" data-i="${i}" title="${c.x.chave} · ${M.SITUACOES[c.situacao]}${c.faltam.length && c.situacao === "incompleto" ? " · faltam " + c.faltam.length + " grupo(s)" : ""}"></button></td>`;
       }).join("")}</tr>`);
@@ -234,7 +234,7 @@ function desenhaGrade() {
     }
   }
   $("grade").innerHTML = cab + `<tbody>${partes.join("") || `<tr><td class="fixa" colspan="${6 + sems.length}">Nenhum sistema com esses filtros.</td></tr>`}</tbody>`;
-  $("rodape-grade").textContent = `${fmt(linhas.length)} sistemas · dados do SISAGUA de ${E.atualizado ? new Date(E.atualizado).toLocaleDateString("pt-BR") : "—"} · ${fmt(E.comp.valem.length)} registros de PDF valendo`;
+  $("rodape-grade").textContent = `${fmt(linhas.length)} sistemas · dados do SISAGUA de ${E.atualizado ? new Date(E.atualizado).toLocaleDateString("pt-BR") : "—"} · ${fmt(E.comp.valem.length)} registros do complemento valendo`;
 }
 
 function abreDetalhe(l, i) {
@@ -251,7 +251,7 @@ function abreDetalhe(l, i) {
     <h3>${esc(s.nome)}</h3>
     <p class="sub">${s.codigo} · ${s.tipo}${man ? ` · manancial ${man === "superficial" ? "superficial" : "subterrâneo"}` : ""} · ${esc(l.mun)}${s.escritorios.length ? " · " + esc(s.escritorios.join(", ")) : ""}</p>
     <p><b>${c.x.chave}</b> &nbsp;<span class="etiqueta ${c.situacao}">${M.SITUACOES[c.situacao]}</span>${c.p && !c.exigivel ? " · semestre não exigível (sistema fora do cadastro da Saneago nesse ano)" : ""}</p>
-    ${c.p ? `<p>${fmt(c.p.registros)} registro(s) · origem: ${[...c.p.origens].join(" e ")} · pontos: ${esc([...c.p.pontos].join(", ") || "—")}</p>` : `<p>Nenhum registro deste semestre no SISAGUA nem no banco de complemento.</p>`}
+    ${c.p ? `<p>${fmt(c.p.registros)} registro(s) · origem: ${esc([...c.p.origens].join(" e "))} · pontos: ${esc([...c.p.pontos].join(", ") || "—")}</p>` : `<p>Nenhum registro deste semestre no SISAGUA nem no banco de complemento.</p>`}
     <p><b>Grupos de parâmetros</b></p><ul>${grupos}</ul>
     <p class="sub">Anos com semestral: ${l.anos.join(", ") || "nenhum"}. Cobertura: 5 anos ${pct(l.c5.pct)}, 10 anos ${pct(l.c10.pct)}.</p>`;
   $("detalhe").showModal();
@@ -293,7 +293,7 @@ function desenhaBanco() {
   const linhas = [...porSem.values()].sort((a, b) => a.forma.localeCompare(b.forma) || a.sem.localeCompare(b.sem));
   $("banco-tabela").innerHTML = `<thead><tr><th>Município</th><th>Sistema</th><th>Semestre</th><th>Registros</th><th>Grupos</th><th>Arquivos de origem</th><th>Situação</th></tr></thead><tbody>${
     linhas.map((a) => { const s = sist.get(a.forma); return `<tr><td>${esc(s ? nomeMun(s.ibge) : "")}</td><td>${esc(s?.nome || "")} <span class="cod">${a.forma}</span></td><td>${a.sem}</td><td>${fmt(a.n)}</td><td>${esc([...a.grupos].join(", "))}</td><td>${esc([...a.arquivos].join(", "))}</td><td>${a.status}</td></tr>`; }).join("")
-    || `<tr><td colspan="7">O banco está vazio. Importe um arquivo .json salvo antes ou, na fase 2, complete pelos PDFs.</td></tr>`}</tbody>`;
+    || `<tr><td colspan="7">O banco está vazio. Importe um arquivo .json salvo antes ou complete pela aba Completar (PDF do SISAGUA ou planilha do laboratório).</td></tr>`}</tbody>`;
   desenhaHierarquia();
   $("banco-historico").innerHTML = b.historico.slice(-20).reverse().map((h) => `<li>${new Date(h.quando).toLocaleString("pt-BR")}: ${esc(h.o)} (${fmt(h.registros)} registros novos)</li>`).join("") || "<li>Nada ainda.</li>";
 }
@@ -390,6 +390,7 @@ function mostraAba(aba) {
   if (aba === "banco") desenhaBanco();
   if (aba === "bi") BI.abre();
   if (aba === "relatorio") Rel.abre();
+  if (aba === "pdf") { Pdf.abre(); Lab.abre(); }
   history.replaceState(null, "", "#" + aba);
 }
 function eventos() {
@@ -423,7 +424,7 @@ function eventos() {
   $("b-limpar").onclick = async () => {
     if (!E.banco.registros.length) return msgBanco("O banco já está vazio.");
     if (!confirm(`Apagar os ${E.banco.registros.length} registros do banco deste navegador? Exporte antes se quiser guardar.`)) return;
-    E.banco = { ...M.novoBanco(), hierarquia: E.banco.hierarquia || {} }; await Local.grava(E.banco); recalculaBanco(); desenhaBanco(); msgBanco("Registros do banco deste navegador apagados (a hierarquia continua).");
+    E.banco = { ...M.novoBanco(), hierarquia: E.banco.hierarquia || {}, pontosLab: E.banco.pontosLab || {} }; await Local.grava(E.banco); recalculaBanco(); desenhaBanco(); msgBanco("Registros do banco deste navegador apagados (a hierarquia e os vínculos dos pontos do laboratório continuam).");
   };
   $("b-tema").onclick = () => { const escuro = document.documentElement.dataset.tema !== "escuro"; document.documentElement.dataset.tema = escuro ? "escuro" : ""; guarda.por("tema", escuro ? "escuro" : "claro"); };
   $("b-sair").onclick = () => { Cofre.esquece(); location.reload(); };
@@ -450,7 +451,7 @@ function eventos() {
     recalculaBanco();
     $("carregando").hidden = true;
     $("sub-marca").textContent = `${fmt(E.sistemas.length)} sistemas da Saneago · SISAGUA de ${E.atualizado ? new Date(E.atualizado).toLocaleDateString("pt-BR") : "—"}`;
-    mostraAba(["#banco", "#bi", "#relatorio"].includes(location.hash) ? location.hash.slice(1) : "lacunas");
+    mostraAba(["#banco", "#bi", "#relatorio", "#pdf"].includes(location.hash) ? location.hash.slice(1) : "lacunas");
   } catch (e) {
     document.body.classList.remove("bloqueado");
     $("carregando").hidden = true;

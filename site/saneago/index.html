@@ -39,7 +39,7 @@
     </div>
     <nav class="abas" role="tablist">
       <button class="aba ativa" role="tab" data-aba="lacunas"><span class="ms">grid_on</span>Lacunas</button>
-      <button class="aba" role="tab" data-aba="pdf" disabled title="Fase 2: aguardando PDFs de exemplo"><span class="ms">picture_as_pdf</span>Completar por PDF</button>
+      <button class="aba" role="tab" data-aba="pdf"><span class="ms">note_add</span>Completar</button>
       <button class="aba" role="tab" data-aba="bi"><span class="ms">monitoring</span>BI</button>
       <button class="aba" role="tab" data-aba="relatorio"><span class="ms">description</span>Relatório</button>
       <button class="aba" role="tab" data-aba="banco"><span class="ms">database</span>Banco de dados</button>
@@ -98,7 +98,7 @@
       <ul>
         <li><b>Exigível</b>: semestre já terminado em que o sistema (SAA ou SAC) está no cadastro da Saneago no SISAGUA. Para anos depois do último cadastro publicado, vale o sistema que está ativo nesse último cadastro.</li>
         <li><b>Completo</b>: o semestre cumpre a frequência mínima da Portaria GM/MS nº 888/2021. Substâncias inorgânicas, substâncias orgânicas, agrotóxicos e parâmetros organolépticos vêm todo semestre. Produtos secundários de desinfecção vêm todo semestre, menos em SAA de manancial subterrâneo com menos de 50 mil habitantes, em que basta uma vez por ano (qualquer dos dois semestres). <b>Incompleto</b>: tem registro, mas falta algum grupo exigido. <b>Ausente</b>: nenhum registro. Radioatividade e "Outros" aparecem no detalhe, mas não definem a situação.</li>
-        <li>Os registros vindos de PDF (aba Banco de dados) completam os semestres que não estão no SISAGUA e aparecem com borda. Se o semestre passar a existir no SISAGUA, vale o SISAGUA.</li>
+        <li>Os registros do complemento (PDF do SISAGUA ou planilha do laboratório, aba Banco de dados) completam os semestres que não estão no SISAGUA e aparecem com borda. Se o semestre passar a existir no SISAGUA, vale o SISAGUA.</li>
         <li>Fonte: dados abertos do SISAGUA (Ministério da Saúde), baixados toda semana. Ausência no dado aberto pode ser falta de envio ao SISAGUA ou atraso na publicação.</li>
       </ul>
     </div>
@@ -116,7 +116,7 @@
         <div class="campo">Pontos
           <div class="seg" id="bi-pontos"><button data-v="tratada" class="ativo" title="Saída do tratamento e distribuição">Água tratada</button><button data-v="captacao" title="Água bruta: o VMP serve só de comparação">Captação</button><button data-v="todos">Todos</button></div>
         </div>
-        <label class="campo">Origem<select id="bi-origem"><option value="todas">SISAGUA e PDF</option><option value="SISAGUA">Só SISAGUA</option><option value="PDF">Só PDF</option></select></label>
+        <label class="campo">Origem<select id="bi-origem"><option value="todas">SISAGUA e complemento</option><option value="SISAGUA">Só SISAGUA</option><option value="PDF">Só complemento (PDF e laboratório)</option></select></label>
         <label class="caixa campo-caixa"><input type="checkbox" id="bi-vig" checked> Vigilância (Secretaria de Saúde)</label>
       </div>
       <div class="barra">
@@ -187,7 +187,7 @@
         <div class="campo">Resultados
           <div class="seg" id="rel-dados"><button data-v="todos" class="ativo">Todos</button><button data-v="fora">Só acima do VMP</button></div>
         </div>
-        <label class="campo">Origem<select id="rel-origem"><option value="todas">SISAGUA e PDF</option><option value="SISAGUA">Só SISAGUA</option><option value="PDF">Só PDF</option></select></label>
+        <label class="campo">Origem<select id="rel-origem"><option value="todas">SISAGUA e complemento</option><option value="SISAGUA">Só SISAGUA</option><option value="PDF">Só complemento (PDF e laboratório)</option></select></label>
         <label class="caixa campo-caixa"><input type="checkbox" id="rel-vig" checked> Vigilância (Secretaria de Saúde), no mesmo nível</label>
       </div>
       <div class="barra">
@@ -222,10 +222,78 @@
     <div id="rel-doc"></div>
   </section>
 
+  <!-- ===== Completar (PDF do SISAGUA e planilhas do laboratório) ===== -->
+  <section data-painel="pdf" hidden>
+    <div class="cartao">
+      <div class="cartao-cab"><div><h2>Completar com PDF do SISAGUA</h2>
+        <p class="sub">Carregue os PDFs do formulário "Controle Semestral – Sistema de Abastecimento de Água (SAA)" emitidos pelo SISAGUA, um por ETA/UTA e semestre. A leitura é feita neste navegador: os arquivos não saem do computador. O nome e o cargo do responsável não são lidos.</p></div></div>
+      <label class="zona-pdf" id="pdf-zona">
+        <span class="ms">upload_file</span>
+        <span><b>Escolher PDFs</b> ou arrastar os arquivos para cá</span>
+        <small>Pode escolher vários de uma vez. Cada arquivo leva alguns segundos.</small>
+        <input id="pdf-arquivos" type="file" accept=".pdf,application/pdf" multiple hidden>
+      </label>
+      <p id="pdf-msg" class="msg" role="status" hidden></p>
+    </div>
+    <div class="cartao" id="pdf-lidos" hidden>
+      <div class="cartao-cab"><div><h2>Arquivos lidos</h2>
+        <p class="sub">Confira antes de gravar: abra "ver os registros" para comparar com o PDF. Só entram no banco os arquivos marcados. Semestre que já está no SISAGUA vem desmarcado, porque nele vale o SISAGUA.</p></div></div>
+      <div class="grade-rolagem"><table class="tabela pdf-tabela" id="pdf-tabela"></table></div>
+      <div class="barra">
+        <button class="btn primario" id="pdf-gravar" disabled><span class="ms">save</span>Gravar no banco</button>
+        <button class="btn" id="pdf-descartar"><span class="ms">close</span>Descartar a lista</button>
+      </div>
+    </div>
+    <div class="cartao">
+      <div class="cartao-cab"><div><h2>Completar com planilhas do laboratório</h2>
+        <p class="sub">Carregue os relatórios de resultados do laboratório (RLQA051, em .xls), um por roteiro de coleta. A leitura é feita neste navegador: as planilhas não saem do computador. A matrícula de quem fez a análise não é lida.</p></div></div>
+      <label class="zona-pdf" id="lab-zona">
+        <span class="ms">upload_file</span>
+        <span><b>Escolher planilhas</b> ou arrastar os arquivos para cá</span>
+        <small>Pode escolher a pasta inteira de uma vez (.xls ou .xlsx).</small>
+        <input id="lab-arquivos" type="file" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
+      </label>
+      <p id="lab-msg" class="msg" role="status" hidden></p>
+    </div>
+    <div class="cartao" id="lab-lidos" hidden>
+      <div class="cartao-cab"><div><h2>Pontos do laboratório</h2>
+        <p class="sub">Ligue cada ponto a um sistema do SISAGUA e confira o tipo de ponto. Quando o nome do ponto bate com o de um sistema, ele já vem sugerido, mas só entra no banco depois de aceito. Ponto sem sistema fica de fora.</p></div></div>
+      <div id="lab-planilhas" class="sub"></div>
+      <div class="grade-rolagem"><table class="tabela pdf-tabela" id="lab-tabela"></table></div>
+      <div class="barra">
+        <button class="btn" id="lab-aceitar" hidden><span class="ms">done_all</span>Aceitar as sugestões</button>
+        <button class="btn primario" id="lab-gravar" disabled><span class="ms">save</span>Gravar no banco</button>
+        <button class="btn" id="lab-descartar"><span class="ms">close</span>Descartar a lista</button>
+      </div>
+    </div>
+    <div class="cartao nota">
+      <h2>Como a leitura dos PDFs funciona</h2>
+      <ul>
+        <li>O código do sistema e o semestre vêm do cabeçalho da primeira página. O sistema precisa estar no cadastro da Saneago no SISAGUA.</li>
+        <li>Cada parâmetro entra com o ponto (captação, saída do tratamento ou sistema de distribuição), a data da coleta, o resultado, o VMP, o LD e o LQ. Caixa "&lt; LD" ou "&lt; LQ" marcada vira resultado −1, como no SISAGUA.</li>
+        <li>Coluna "Não Realizado" ou "Não Aplicável" sem resultado não gera registro. Data de coleta sem resultado, e resultado sem data, aparecem nos avisos.</li>
+        <li>Os nomes dos parâmetros saem como o SISAGUA grava. Quando o formulário não traz o VMP, vale o do mesmo parâmetro em outro ponto do formulário ou o mais recente do SISAGUA.</li>
+        <li>Depois de gravar, os semestres passam a contar nas Lacunas, no BI e no Relatório, com origem "complemento". Exporte o banco (.json) para não perder o trabalho.</li>
+      </ul>
+    </div>
+
+    <div class="cartao nota">
+      <h2>Como a leitura das planilhas funciona</h2>
+      <ul>
+        <li>A data da coleta vem do cabeçalho da planilha e define o semestre. Cada bloco "Protocolo" é um ponto; o número do ponto do laboratório identifica o ponto entre uma planilha e outra.</li>
+        <li>O tipo de ponto sai da descrição: água bruta ou captação, saída do tratamento, rede. Ponto com agrotóxicos e sem descrição clara conta como saída do tratamento. Dá para trocar na tabela.</li>
+        <li>Os nomes dos parâmetros saem como o SISAGUA grava, e só entram as combinações de ponto e parâmetro que o SISAGUA usa no controle semestral. Cloro, cor aparente, coliformes, temperatura e outros parâmetros de rotina ficam de fora.</li>
+        <li>"Não Detectado" vira resultado −1, como os resultados abaixo do limite no SISAGUA. "Não Realizado" e "Não Aplicável" não geram registro. Etilbenzeno, tolueno e xilenos vêm em mg/L e são convertidos para µg/L. O VMP é o mais recente do SISAGUA; a planilha não traz LD nem LQ.</li>
+        <li>Amônia (como NH3) entra como "Amônia (como N)", sem conversão, e sólidos totais entram como "Sólidos Dissolvidos totais", porque é assim que esses resultados aparecem no SISAGUA.</li>
+        <li>O vínculo de cada ponto fica no banco, só com o número do ponto do laboratório (sem a descrição), e vale nas próximas planilhas.</li>
+      </ul>
+    </div>
+  </section>
+
   <section data-painel="banco" hidden>
     <div class="cartao">
       <div class="cartao-cab"><div><h2>Banco de dados do complemento</h2>
-        <p class="sub">Os dados tirados dos PDFs ficam só neste navegador. Exporte o arquivo .json para guardar e, da próxima vez, importe o arquivo em vez de carregar os PDFs de novo.</p></div></div>
+        <p class="sub">Os dados tirados dos PDFs e das planilhas do laboratório ficam só neste navegador. Exporte o arquivo .json para guardar e, da próxima vez, importe o arquivo em vez de carregar tudo de novo.</p></div></div>
       <div class="kpis" id="banco-kpis"></div>
       <div class="barra">
         <label class="btn primario"><span class="ms">upload_file</span>Importar banco (.json)<input id="b-importar" type="file" accept=".json,application/json" hidden></label>
@@ -263,6 +331,10 @@
 </dialog>
 
 <script src="app.js"></script>
+<script src="leitor-pdf.js"></script>
+<script src="completar-pdf.js"></script>
+<script src="leitor-lab.js"></script>
+<script src="completar-lab.js"></script>
 <script src="bi.js"></script>
 <script src="relatorio-dados.js"></script>
 <script src="relatorio.js"></script>

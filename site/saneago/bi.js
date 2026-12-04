@@ -45,7 +45,7 @@ const BI = (() => {
     await B.carregandoVig;
   }
 
-  // Lista de parâmetros para a escolha (grafia mais usada de cada chave), do SISAGUA e do complemento por PDF.
+  // Lista de parâmetros para a escolha (grafia mais usada de cada chave), do SISAGUA e do complemento (PDF e laboratório).
   function listaParams() {
     const nomes = new Map();
     for (const { r } of A.registros([{ dados: E.semestral }, { dados: E.comp.valem }])) {
@@ -306,7 +306,7 @@ const BI = (() => {
     const l = B.ultimo.foras, ctx = contexto();
     $("bi-foras-sub").textContent = `${fmt(l.length)} resultado(s) acima do VMP, do maior para o menor em relação ao VMP${l.length > 300 ? " (300 primeiros; o CSV traz todos)" : ""}.`;
     $("bi-foras").innerHTML = `<thead><tr><th>Data</th><th>Sistema</th><th>Município</th><th>Ponto</th><th>Grupo</th><th>Parâmetro</th><th>Resultado</th><th>VMP</th><th>× VMP</th><th>Origem</th></tr></thead><tbody>${l.slice(0, 300).map((r) =>
-      `<tr><td>${esc(String(r.data || "").slice(0, 10))}</td><td>${esc(ctx.sistemas.get(r.forma)?.nome || r.forma)} <span class="cod">${r.forma}</span></td><td>${esc(E.municipios.get(r.ibge) || r.ibge)}</td><td>${esc(r.ponto)}</td><td>${esc(r.grupo)}</td><td>${esc(r.parametro)}</td><td class="num">${num(r.resultado)}</td><td class="num">${num(r.vmp)} ${esc(r.unidade || "")}</td><td class="num"${r.suspeito ? ` title="${A.SUSPEITO} vezes o VMP ou mais: provável erro de lançamento (unidade)"` : ""}>${r.razao ? r.razao.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—"}${r.suspeito ? " ⚠" : ""}</td><td>${r.origem}</td></tr>`).join("")}</tbody>`;
+      `<tr><td>${esc(String(r.data || "").slice(0, 10))}</td><td>${esc(ctx.sistemas.get(r.forma)?.nome || r.forma)} <span class="cod">${r.forma}</span></td><td>${esc(E.municipios.get(r.ibge) || r.ibge)}</td><td>${esc(r.ponto)}</td><td>${esc(r.grupo)}</td><td>${esc(r.parametro)}</td><td class="num">${num(r.resultado)}</td><td class="num">${num(r.vmp)} ${esc(r.unidade || "")}</td><td class="num"${r.suspeito ? ` title="${A.SUSPEITO} vezes o VMP ou mais: provável erro de lançamento (unidade)"` : ""}>${r.razao ? r.razao.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—"}${r.suspeito ? " ⚠" : ""}</td><td>${esc(r.origem)}</td></tr>`).join("")}</tbody>`;
   }
   function csvForas() {
     const ctx = contexto();

@@ -1,4 +1,4 @@
-# Semestral Saneago: lacunas, complemento por PDF, BI e relatório
+# Semestral Saneago: lacunas, complemento por PDF e planilha do laboratório, BI e relatório
 
 Rascunho de desenho, 04/12/2026. Área nova do site (`site/saneago/`), atrás da mesma senha do painel.
 
@@ -64,6 +64,8 @@ Rascunho de desenho, 04/12/2026. Área nova do site (`site/saneago/`), atrás da
 2. **Completar por PDF**: arrastar PDFs do formulário "Controle Semestral" do SISAGUA. O leitor (pdf.js) extrai sistema,
    ano, semestre, ponto, parâmetro, data e resultado, e mostra uma tela de conferência antes de aceitar.
    Os registros aceitos ficam no navegador (IndexedDB) com a origem "PDF: nome do arquivo".
+   Na mesma aba, as planilhas de resultados do laboratório (RLQA051) entram pelo mesmo banco, com a origem
+   "Laboratório" (fase 2b).
 3. **Banco de dados**: botão **Exportar banco (.json)** com os registros vindos de PDF, a hierarquia importada e
    as edições, com versão e data. **Importar banco** soma ao SISAGUA da semana. Quando um semestre passa a existir
    no SISAGUA, o complemento daquele sistema e semestre fica marcado "já no SISAGUA" e não é contado em dobro.
@@ -71,7 +73,7 @@ Rascunho de desenho, 04/12/2026. Área nova do site (`site/saneago/`), atrás da
 4. **Hierarquia**: importar planilha CSV/XLSX com código do sistema → distrito, regional e superintendência.
    Até lá, os níveis disponíveis são Saneago, região (MSB), escritório regional do SISAGUA, município e sistema.
 5. **BI**: seletor de nível e de unidade, filtros (período, semestre, grupo, classe de agrotóxico, parâmetro, ponto,
-   origem SISAGUA/PDF, com/sem vigilância). Indicadores, cobertura, tendência por semestre, ranking das unidades,
+   origem SISAGUA/complemento, com/sem vigilância). Indicadores, cobertura, tendência por semestre, ranking das unidades,
    matriz parâmetro × unidade, parâmetros fora do padrão e vigilância ao lado do controle. Clicar desce de nível.
    Três mapas à escolha: símbolos proporcionais com cor, mapa de calor e coroplético pela taxa de não conformidade.
 6. **Relatório**: assistente com abrangência (Saneago inteira com quebra por nível, ou uma unidade específica),
@@ -92,8 +94,22 @@ Rascunho de desenho, 04/12/2026. Área nova do site (`site/saneago/`), atrás da
 
 1. **Dados e lacunas**: A + B + C1 + C3 (exportar/importar) + página com senha. Pronto quando a grade de lacunas de
    todos os sistemas da Saneago aparecer no site local, com teste do motor e conferência por amostra contra a API.
-2. **Leitor de PDF** (C2): precisa de 2 ou 3 PDFs reais do formulário semestral. Pronto quando os exemplos forem lidos
-   sem erro e o semestre deixar de aparecer como faltante depois de importado.
+2. **Leitor de PDF** (C2). Feito: leitor em `site/saneago/leitor-pdf.js` (análise testada com formulário sintético
+   e, quando há dados locais, com o lote real), aba em `site/saneago/completar-pdf.js`. Escolhas: o formulário guarda
+   texto em branco (cópias de valores, "Não Detectado", listas de opções), e o pdf.js não dá a cor do texto; por isso
+   a página é desenhada e o item sem tinta é descartado. Caixa marcada vale mais que o seletor "Não Aplicável".
+   Caixa que cai na página seguinte volta para o parâmetro da página anterior. O dígito do bimestre colado ao nome
+   dos subprodutos sai, e "Trihalometanos" vira "Trihalometanos Total", como no SISAGUA. Data "00/01/1900" é campo
+   vazio. Unidade com µ como no SISAGUA; turbidez sai como uT (o formulário diz mg/L). VMP ausente vem do mesmo
+   parâmetro no formulário ou do mais recente do SISAGUA. Semestre que já está no SISAGUA vem desmarcado.
+   Conferido com 16 PDFs de teste: 3 corrompidos (sem cabeçalho %PDF) recusados; nos 3 semestres que o SISAGUA
+   também tem, 298 de 299 registros iguais em valor, unidade e VMP (o que falta não está marcado no PDF), LD/LQ
+   iguais em 296 de 298; o PDF traz mais registros que o SISAGUA (caixas "< LD" marcadas que não constam lá).
+   Leitura: cerca de 3 s por arquivo. Depois da revisão independente: a chave de duplicidade do banco inclui a
+   ETA e a coluna (trimestre ou amostra), para não juntar duas ETAs do mesmo sistema nem amostras do mesmo dia;
+   "< 0,5" escrito no resultado vira −1 com aviso; VMP em faixa não vira valor; o cabeçalho para em qualquer rótulo
+   de pessoa ou contato; arquivo com dúvida (código do nome diferente, semestre aberto, coleta fora do semestre)
+   vem desmarcado.
 3. **BI e mapas** (C4 + C5 + microrregiões + malha do IBGE). Feito: agregação em `site/saneago/analise.js`
    (testada), aba em `site/saneago/bi.js`. Escolhas: a trilha inteira filtra (região › escritório não mostra o
    escritório fora da região); sistemas sem coordenada no SISAGUA ficam em espiral no centro do município;
@@ -104,6 +120,28 @@ Rascunho de desenho, 04/12/2026. Área nova do site (`site/saneago/`), atrás da
    entra no documento até 15 mil linhas e, acima disso, vai para o CSV; com detalhamento "Saneago", os mapas descem
    a município; na captação o VMP aparece como comparação. Conferido em PDF (Edge) com Saneago por região, uma
    região por município, herbicidas, um sistema com lista completa e captação.
+
+2b. **Planilhas do laboratório** (pedido de 2026-12-04, enquanto os PDFs do SISAGUA não chegam). Feito: leitor em
+   `site/saneago/leitor-lab.js` (testado com planilha sintética e, quando há dados locais, com o lote real), cartão
+   em `site/saneago/completar-lab.js`. Escolhas: o .xls é lido no navegador pelo SheetJS que a página já usa; cada
+   bloco "Protocolo" é um ponto, identificado entre planilhas pelo município e pelo número do ponto do laboratório.
+   O nome do parâmetro é traduzido para o do SISAGUA por uma tabela fixa (88 parâmetros do SISAGUA, com as grafias do laboratório); entra só a combinação ponto ×
+   parâmetro que o SISAGUA já usa no controle semestral, o que tira a rotina (turbidez e pH na rede, cloro,
+   coliformes). "Não Detectado" vira −1; etilbenzeno, tolueno e xilenos passam de mg/L para µg/L; amônia (como
+   NH3) entra como "Amônia (como N)" e sólidos totais como "Sólidos Dissolvidos totais", sem conversão, como o
+   SISAGUA mostra esses resultados; VMP do SISAGUA, LD e LQ vazios. O tipo de ponto sai da descrição (água bruta,
+   saída, rede); ponto com agrotóxicos e descrição vaga conta como saída. O sistema é sugerido pelo nome (palavras
+   do setor e da descrição contra o nome e as ETAs do sistema, com uma letra de tolerância e numeral romano como
+   desempate) e só entra depois de aceito; o vínculo fica no banco em `pontosLab`, só com o número do ponto.
+   A origem "PDF" do BI e do relatório virou "complemento" (PDF e laboratório); as listas mostram qual das duas.
+   Conferido com 37 planilhas de 2026/1 (GRS Luziânia): 183 pontos com parâmetro semestral, 121 com sistema
+   sugerido, 7.562 registros possíveis; no Edge, leitura em 4 s e, com as sugestões aceitas, 5.291 registros em
+   64 semestres de sistema; a segunda leitura volta com os vínculos salvos e "já no banco". Não há gabarito do
+   SISAGUA para esses semestres. Depois da revisão independente: ano e semestre saem da data de cada bloco (não da
+   última data da planilha); ponto religado a outro sistema ou tipo tem os registros do vínculo antigo retirados;
+   semestre que já está no SISAGUA não é gravado; mudar só o tipo não confirma a sugestão de sistema; bloco sem
+   número do ponto ou sem data fica de fora com aviso; "0.001" não vira milhar; a origem vinda do banco importado
+   é escapada no BI e nas Lacunas. Fica: o banco importado vence os vínculos locais do mesmo ponto.
 
 As fases 2 e 3 podem andar em paralelo depois da 1.
 

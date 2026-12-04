@@ -75,7 +75,7 @@
       let gu = grupoUni.get(grp); if (!gu) grupoUni.set(grp, (gu = new Map()));
       let ge = gu.get(uk); if (!ge) gu.set(uk, (ge = { chave: uk, nome: un, est: A.novaEst() }));
       A.somaEst(ge.est, aval, r.forma, pk);
-      if (listar) p.todos.push({ data: r.data, ano: r.ano, semestre: r.semestre, forma: r.forma, ibge, ponto: r.ponto, resultado: r.resultado, vmp: r.vmp, unidade: r.unidade, aval, origem });
+      if (listar) p.todos.push({ data: r.data, ano: r.ano, semestre: r.semestre, forma: r.forma, ibge, ponto: r.ponto, resultado: r.resultado, vmp: r.vmp, unidade: r.unidade, aval, origem: r.origem?.tipo || origem });
     }
 
     // parâmetros
@@ -154,7 +154,7 @@
       ["Pontos", NOMES_PONTOS[op.pontos || "tratada"]],
       ["Parâmetros", par],
       ["Resultados", op.dados === "fora" ? "só os acima do VMP, parâmetro a parâmetro" : "todos"],
-      ["Origem", { todas: "SISAGUA e complemento por PDF", SISAGUA: "só SISAGUA", PDF: "só complemento por PDF" }[op.origem || "todas"]],
+      ["Origem", { todas: "SISAGUA e complemento (PDF e laboratório)", SISAGUA: "só SISAGUA", PDF: "só complemento (PDF e laboratório)" }[op.origem || "todas"]],
       ["Vigilância", op.vigilancia ? "incluída, no mesmo nível" : "retirada"],
     ];
   }
@@ -196,7 +196,7 @@
 
     // cobertura
     const C = [];
-    C.push(`O semestre é exigível depois que termina, para os sistemas que estão no cadastro da Saneago naquele ano. Ele conta como completo quando cumpre a frequência mínima da Portaria GM/MS nº 888/2021: ${lista(M.GRUPOS_ESPERADOS.slice(0, 4).map(minusculo))} todo semestre; ${minusculo(M.GRUPOS_ESPERADOS[4])} também todo semestre, menos nos SAA de manancial subterrâneo com menos de ${fmt(M.POP_PSD_ANUAL)} habitantes, em que basta uma vez por ano. Fica incompleto quando falta algum grupo exigido e ausente quando não tem nenhum resultado. A cobertura vale para todos os parâmetros, pontos e origens (SISAGUA e PDF), qualquer que seja o filtro do relatório.`);
+    C.push(`O semestre é exigível depois que termina, para os sistemas que estão no cadastro da Saneago naquele ano. Ele conta como completo quando cumpre a frequência mínima da Portaria GM/MS nº 888/2021: ${lista(M.GRUPOS_ESPERADOS.slice(0, 4).map(minusculo))} todo semestre; ${minusculo(M.GRUPOS_ESPERADOS[4])} também todo semestre, menos nos SAA de manancial subterrâneo com menos de ${fmt(M.POP_PSD_ANUAL)} habitantes, em que basta uma vez por ano. Fica incompleto quando falta algum grupo exigido e ausente quando não tem nenhum resultado. A cobertura vale para todos os parâmetros, pontos e origens (SISAGUA e complemento), qualquer que seja o filtro do relatório.`);
     if (c.exigiveis) C.push(`No período, ${plural(rel.cobertura.sistemas, "sistema tinha", "sistemas tinham")} semestrais exigíveis, somando ${fmt(c.exigiveis)}: ${fmt(c.completo)} completos (${pct(c.pct)}), ${fmt(c.incompleto)} incompletos e ${fmt(c.ausente)} ausentes. ${rel.semDado.length ? `${plural(rel.semDado.length, "sistema não tem", "sistemas não têm")} nenhum resultado no período; a lista está nos anexos.` : "Todos os sistemas têm algum resultado no período."}`);
     T.cobertura = C;
 

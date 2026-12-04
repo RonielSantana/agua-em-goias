@@ -180,9 +180,10 @@
   const CAMPOS = ["forma", "ano", "semestre", "data", "ponto", "grupo", "parametro", "unidade", "vmp", "resultado", "ld", "lq", "eta"];
   function novoBanco() {
     const agora = new Date().toISOString();
-    return { formato: FORMATO, versao: VERSAO, criado: agora, atualizado: agora, registros: [], hierarquia: {}, historico: [] };
+    return { formato: FORMATO, versao: VERSAO, criado: agora, atualizado: agora, registros: [], hierarquia: {}, pontosLab: {}, historico: [] };
   }
-  const chaveRegistro = (r) => [r.forma, r.ano, r.semestre, r.ponto, r.parametro, r.data, r.resultado].map((v) => (v == null ? "" : String(v).trim().toUpperCase())).join("|");
+  // eta e coluna separam duas ETAs do mesmo sistema e amostras do mesmo dia (subprodutos têm até 8 por bimestre)
+  const chaveRegistro = (r) => [r.forma, r.ano, r.semestre, r.ponto, r.parametro, r.data, r.resultado, r.eta, r.coluna].map((v) => (v == null ? "" : String(v).trim().toUpperCase())).join("|");
   // Confere um objeto lido de arquivo; devolve { ok, erros, banco } com os registros normalizados.
   function validaBanco(obj) {
     const erros = [];
@@ -197,7 +198,7 @@
       else if (!n.parametro) erros.push(`registro ${i + 1}: sem parâmetro`);
       else registros.push(n);
     });
-    const banco = { ...novoBanco(), ...obj, registros, hierarquia: obj.hierarquia || {}, historico: Array.isArray(obj.historico) ? obj.historico : [] };
+    const banco = { ...novoBanco(), ...obj, registros, hierarquia: obj.hierarquia || {}, pontosLab: obj.pontosLab && typeof obj.pontosLab === "object" ? obj.pontosLab : {}, historico: Array.isArray(obj.historico) ? obj.historico : [] };
     return { ok: true, erros, banco };
   }
   // Junta registros novos ao banco sem duplicar; devolve quantos entraram.
@@ -216,7 +217,7 @@
     return n;
   }
   function mesclaBancos(a, b, descricao = "banco importado") {
-    const m = { ...a, registros: a.registros.slice(), hierarquia: { ...a.hierarquia, ...b.hierarquia }, historico: a.historico.slice() };
+    const m = { ...a, registros: a.registros.slice(), hierarquia: { ...a.hierarquia, ...b.hierarquia }, pontosLab: { ...(a.pontosLab || {}), ...(b.pontosLab || {}) }, historico: a.historico.slice() };
     acrescenta(m, b.registros, descricao);
     return m;
   }
