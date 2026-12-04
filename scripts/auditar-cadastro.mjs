@@ -25,7 +25,7 @@ for (const c of conjuntos) {
   for (let i = 0; i < N; i++) {
     const n = Math.floor(Math.random() * c.total);
     let lista = [];
-    try { const r = await fetch(`${API}/${c.conj}?limit=1000&offset=${n}`, { signal: AbortSignal.timeout(120000) }); if (r.ok) lista = Object.values(await r.json()).find(Array.isArray) || []; } catch {}
+    try { const r = await fetch(`${API}/${c.conj}?limit=1000&offset=${n * 1000}`, { signal: AbortSignal.timeout(120000) }); if (r.ok) lista = Object.values(await r.json()).find(Array.isArray) || []; } catch {}
     lidos += lista.length;
     for (const r of lista.filter((x) => x.uf === "GO")) { go++; if (site.has(c.api(r))) achados++; else if (faltando.length < 5) faltando.push(c.api(r)); }
   }

@@ -26,11 +26,12 @@ async function json(url) {
     catch (e) { if (t === 4) throw new Error(`${e.message} em ${url}`); await new Promise((ok) => setTimeout(ok, 3000 * t)); }
   }
 }
-// Paginação simples, uma página por vez (offset = número da página, conferido na API).
+// Paginação simples, uma página por vez (n = número da página; a API conta o offset em registros,
+// conferido em 03/12/2026: offset=1 começa no 2º registro).
 // Página com erro 500 é baixada em pedaços cada vez menores, até 1 registro, para isolar
 // exatamente quais registros a própria API não consegue entregar ("ilegíveis").
 async function pagina(conj, ibge, limite, n, ilegiveis) {
-  try { return Object.values(await json(`${API}/${conj}?codigo_ibge=${ibge}&limit=${limite}&offset=${n}`)).find(Array.isArray) || []; }
+  try { return Object.values(await json(`${API}/${conj}?codigo_ibge=${ibge}&limit=${limite}&offset=${n * limite}`)).find(Array.isArray) || []; }
   catch (e) {
     if (limite === 1) { ilegiveis.push(`${conj} registro nº ${n + 1}`); return Object.assign([], { ilegivel: true }); }
     const menor = Math.max(1, limite / 10), partes = [];

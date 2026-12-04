@@ -17,7 +17,8 @@ export class Prazo {
 // Uma página da API, com algumas novas tentativas. Só um erro HTTP 500 (registro com problema
 // na página) leva a baixar a página em pedaços menores; demora ou queda não multiplicam pedidos.
 async function pagina(url, falhas, prazo, limite = 1000, n = 0) {
-  const u = `${url}&limit=${limite}&offset=${n}`;
+  // n = número da página; a API conta o offset em registros (mudou em fim de nov/2026)
+  const u = `${url}&limit=${limite}&offset=${n * limite}`;
   let erro500 = false;
   for (let t = 1; t <= 3 && !prazo.esgotado; t++) {
     const inicio = Date.now();

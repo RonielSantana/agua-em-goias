@@ -39,7 +39,7 @@ const ENXUGA = {
 async function pagina(conj, n) {
   for (let t = 1; t <= 5; t++) {
     try {
-      const r = await fetch(`${API}/${conj}?limit=1000&offset=${n}`, { signal: AbortSignal.timeout(120000) });
+      const r = await fetch(`${API}/${conj}?limit=1000&offset=${n * 1000}`, { signal: AbortSignal.timeout(120000) }); // offset em registros
       if (!r.ok) throw new Error("HTTP " + r.status);
       return Object.values(await r.json()).find(Array.isArray) || [];
     } catch { await new Promise((ok) => setTimeout(ok, 3000 * t)); }
