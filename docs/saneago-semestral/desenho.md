@@ -88,7 +88,10 @@ Rascunho de desenho, 04/12/2026. Área nova do site (`site/saneago/`), atrás da
    todos os sistemas da Saneago aparecer no site local, com teste do motor e conferência por amostra contra a API.
 2. **Leitor de PDF** (C2): precisa de 2 ou 3 PDFs reais do formulário semestral. Pronto quando os exemplos forem lidos
    sem erro e o semestre deixar de aparecer como faltante depois de importado.
-3. **BI e mapas** (C4 + C5 + microrregiões + malha do IBGE).
+3. **BI e mapas** (C4 + C5 + microrregiões + malha do IBGE). Feito: agregação em `site/saneago/analise.js`
+   (testada), aba em `site/saneago/bi.js`. Escolhas: a trilha inteira filtra (região › escritório não mostra o
+   escritório fora da região); sistemas sem coordenada no SISAGUA ficam em espiral no centro do município;
+   resultado ≥ 100 × VMP é marcado como provável erro de lançamento, sem deixar de contar.
 4. **Relatório** (C6), usando o mesmo motor do BI.
 
 As fases 2 e 3 podem andar em paralelo depois da 1.

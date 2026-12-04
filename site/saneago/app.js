@@ -103,7 +103,19 @@ const E = {
   presSisagua: new Map(), banco: M.novoBanco(), comp: { valem: [], jaNoSisagua: [] }, pres: new Map(), presComp: new Map(),
   janela: guarda.ler("saneago-janela", "10"), agrupar: "municipio", mostrar: "todos", tipo: "", busca: "",
   fechados: new Set(), linhas: [],
+  semestral: null, msb: {}, cob10: null,
 };
+// Contexto para a análise (analise.js): sistemas, municípios, microrregiões e hierarquia importada.
+function contexto() {
+  if (!E.ctx) E.ctx = { sistemas: new Map(E.sistemas.map((s) => [s.codigo, s])), municipios: E.municipios, msb: E.msb, hierarquia: {} };
+  E.ctx.hierarquia = E.banco.hierarquia || {};
+  return E.ctx;
+}
+// Cobertura de 10 anos de cada sistema (para o BI), refeita quando o banco muda.
+function cobertura10() {
+  if (!E.cob10) { const s10 = M.janela(E.ultimo, 20); E.cob10 = new Map(E.sistemas.map((s) => [s.codigo, M.cobertura(s, s10, E.pres, E.ultimoAnoCadastro)])); }
+  return E.cob10;
+}
 
 function semestresDaJanela() {
   if (E.janela === "5") return M.janela(E.ultimo, 10);
@@ -117,6 +129,8 @@ function recalculaBanco() {
   E.comp = M.separaComplemento(E.banco, E.presSisagua);
   E.presComp = M.presenca(E.comp.valem, "PDF");
   E.pres = M.juntaPresenca(E.presSisagua, E.presComp);
+  E.cob10 = null;
+  if (window.BI) BI.sujo = true;
 }
 
 // Linhas da grade (sistemas visíveis com sua cobertura) a partir dos filtros.
@@ -276,6 +290,7 @@ function desenhaBanco() {
   $("banco-tabela").innerHTML = `<thead><tr><th>Município</th><th>Sistema</th><th>Semestre</th><th>Registros</th><th>Grupos</th><th>Arquivos de origem</th><th>Situação</th></tr></thead><tbody>${
     linhas.map((a) => { const s = sist.get(a.forma); return `<tr><td>${esc(s ? nomeMun(s.ibge) : "")}</td><td>${esc(s?.nome || "")} <span class="cod">${a.forma}</span></td><td>${a.sem}</td><td>${fmt(a.n)}</td><td>${esc([...a.grupos].join(", "))}</td><td>${esc([...a.arquivos].join(", "))}</td><td>${a.status}</td></tr>`; }).join("")
     || `<tr><td colspan="7">O banco está vazio. Importe um arquivo .json salvo antes ou, na fase 2, complete pelos PDFs.</td></tr>`}</tbody>`;
+  desenhaHierarquia();
   $("banco-historico").innerHTML = b.historico.slice(-20).reverse().map((h) => `<li>${new Date(h.quando).toLocaleString("pt-BR")}: ${esc(h.o)} (${fmt(h.registros)} registros novos)</li>`).join("") || "<li>Nada ainda.</li>";
 }
 async function importaBanco(arquivo) {
@@ -295,12 +310,81 @@ function exportaBanco() {
   msgBanco(`Arquivo gerado com ${fmt(b.registros.length)} registros. Guarde-o: da próxima vez, use "Importar banco".`, "bom");
 }
 
+// ---------------- hierarquia (superintendência, regional, distrito) ----------------
+function msgHier(texto, tipo = "") { const m = $("hier-msg"); m.hidden = !texto; m.className = "msg " + tipo; m.textContent = texto; }
+function desenhaHierarquia() {
+  const h = E.banco.hierarquia || {}, n = Object.keys(h).length;
+  const conta = (k) => new Set(Object.values(h).map((x) => x[k]).filter(Boolean)).size;
+  $("hier-resumo").textContent = n
+    ? `${fmt(n)} de ${fmt(E.sistemas.length)} sistemas com hierarquia: ${fmt(conta("superintendencia"))} superintendência(s), ${fmt(conta("regional"))} regional(is), ${fmt(conta("distrito"))} distrito(s). Os níveis aparecem no BI.`
+    : "Nenhuma hierarquia importada. No BI, os níveis disponíveis são Saneago, região (microrregião), escritório regional do SISAGUA, município e sistema.";
+}
+function modeloHierarquia() {
+  const h = E.banco.hierarquia || {};
+  const linhas = [["Código do sistema", "Sistema", "Tipo", "Código IBGE", "Município", "Região (microrregião)", "Escritório regional (SISAGUA)", "Superintendência", "Regional", "Distrito"]];
+  for (const s of [...E.sistemas].sort((a, b) => nomeMun(a.ibge).localeCompare(nomeMun(b.ibge), "pt-BR") || a.codigo.localeCompare(b.codigo)))
+    linhas.push([s.codigo, s.nome, s.tipo, s.ibge, nomeMun(s.ibge), E.msb[s.ibge] || "", s.escritorios.join(", "), h[s.codigo]?.superintendencia || "", h[s.codigo]?.regional || "", h[s.codigo]?.distrito || ""]);
+  baixa(new Blob([M.csv(linhas)], { type: "text/csv;charset=utf-8" }), "modelo-hierarquia-saneago.csv");
+}
+// CSV com ; ou , e aspas → lista de objetos pelos cabeçalhos.
+function lerCsv(texto) {
+  texto = texto.replace(/^\ufeff/, "");
+  const sep = (texto.split("\n")[0].match(/;/g) || []).length >= (texto.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
+  const linhas = [];
+  let campo = "", linha = [], aspas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (aspas) { if (c === '"' && texto[i + 1] === '"') { campo += '"'; i++; } else if (c === '"') aspas = false; else campo += c; continue; }
+    if (c === '"') aspas = true;
+    else if (c === sep) { linha.push(campo); campo = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && texto[i + 1] === "\n") i++; linha.push(campo); campo = ""; if (linha.some((x) => x !== "")) linhas.push(linha); linha = []; }
+    else campo += c;
+  }
+  linha.push(campo); if (linha.some((x) => x !== "")) linhas.push(linha);
+  const [cab, ...resto] = linhas;
+  return (resto || []).map((l) => Object.fromEntries((cab || []).map((k, i) => [k.trim(), l[i] ?? ""])));
+}
+async function carregaXlsx() {
+  if (window.XLSX) return;
+  await new Promise((ok, erro) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; sc.onload = ok; sc.onerror = () => erro(new Error("não foi possível carregar o leitor de XLSX (sem internet?)")); document.head.append(sc); });
+}
+async function importaHierarquia(arquivo) {
+  let linhas;
+  try {
+    if (/\.xlsx?$/i.test(arquivo.name)) {
+      await carregaXlsx();
+      const wb = XLSX.read(await arquivo.arrayBuffer(), { type: "array" });
+      linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "", raw: false });
+    } else {
+      // o Excel grava CSV em Windows-1252 ("Salvar como CSV"); sem isso "Código" vira "C�digo" e a coluna some
+      const buf = await arquivo.arrayBuffer();
+      let txt;
+      try { txt = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { txt = new TextDecoder("windows-1252").decode(buf); }
+      linhas = lerCsv(txt);
+    }
+  } catch (e) { return msgHier(`${arquivo.name}: ${e.message}`, "ruim"); }
+  const r = Analise.lerHierarquia(linhas, contexto());
+  if (!r.ok) return msgHier(`${arquivo.name}: ${r.erro}.`, "ruim");
+  // soma campo a campo: uma planilha só com distrito não apaga a superintendência e a regional já importadas
+  const h = { ...(E.banco.hierarquia || {}) };
+  for (const [cod, d] of Object.entries(r.hierarquia)) h[cod] = { ...(h[cod] || {}), ...d };
+  E.banco.hierarquia = h;
+  E.banco.atualizado = new Date().toISOString();
+  E.banco.historico.push({ quando: E.banco.atualizado, o: `hierarquia importada de ${arquivo.name} (${r.sistemas} sistemas)`, registros: 0 });
+  await Local.grava(E.banco);
+  if (window.BI) BI.sujo = true;
+  desenhaBanco();
+  msgHier(`${arquivo.name}: ${fmt(r.aplicadas)} linha(s) aplicadas a ${fmt(r.sistemas)} sistema(s).${r.problemas.length ? " Não aplicadas: " + r.problemas.slice(0, 5).join("; ") + (r.problemas.length > 5 ? "…" : "") : ""}`, r.problemas.length ? "" : "bom");
+}
+
 // ---------------- navegação e eventos ----------------
 function mostraAba(aba) {
   document.querySelectorAll(".aba").forEach((b) => b.classList.toggle("ativa", b.dataset.aba === aba));
+  document.querySelector(`.aba[data-aba="${aba}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); // abas roláveis no celular
   document.querySelectorAll("[data-painel]").forEach((p) => (p.hidden = p.dataset.painel !== aba));
   if (aba === "lacunas") desenhaLacunas();
   if (aba === "banco") desenhaBanco();
+  if (aba === "bi") BI.abre();
   history.replaceState(null, "", "#" + aba);
 }
 function eventos() {
@@ -324,10 +408,17 @@ function eventos() {
   });
   $("b-importar").onchange = async (e) => { for (const f of e.target.files) await importaBanco(f); e.target.value = ""; };
   $("b-exportar").onclick = exportaBanco;
+  $("b-modelo-hier").onclick = modeloHierarquia;
+  $("b-importar-hier").onchange = async (e) => { for (const f of e.target.files) await importaHierarquia(f); e.target.value = ""; };
+  $("b-limpar-hier").onclick = async () => {
+    if (!Object.keys(E.banco.hierarquia || {}).length) return msgHier("Não há hierarquia importada.");
+    if (!confirm("Apagar a hierarquia importada deste navegador? Exporte o banco antes se quiser guardar.")) return;
+    E.banco.hierarquia = {}; await Local.grava(E.banco); if (window.BI) BI.sujo = true; desenhaBanco(); msgHier("Hierarquia apagada.");
+  };
   $("b-limpar").onclick = async () => {
     if (!E.banco.registros.length) return msgBanco("O banco já está vazio.");
     if (!confirm(`Apagar os ${E.banco.registros.length} registros do banco deste navegador? Exporte antes se quiser guardar.`)) return;
-    E.banco = M.novoBanco(); await Local.grava(E.banco); recalculaBanco(); desenhaBanco(); msgBanco("Banco deste navegador limpo.");
+    E.banco = { ...M.novoBanco(), hierarquia: E.banco.hierarquia || {} }; await Local.grava(E.banco); recalculaBanco(); desenhaBanco(); msgBanco("Registros do banco deste navegador apagados (a hierarquia continua).");
   };
   $("b-tema").onclick = () => { const escuro = document.documentElement.dataset.tema !== "escuro"; document.documentElement.dataset.tema = escuro ? "escuro" : ""; guarda.por("tema", escuro ? "escuro" : "claro"); };
   $("b-sair").onclick = () => { Cofre.esquece(); location.reload(); };
@@ -348,12 +439,14 @@ function eventos() {
     E.sistemas = cad.sistemas; E.ultimoAnoCadastro = cad.ultimoAnoCadastro; E.atualizado = sem.atualizado || cad.atualizado;
     E.municipios = new Map(cad.municipios.map((m) => [m.ibge, m.nome]));
     E.ultimo = M.ultimoFechado(E.hoje);
+    E.semestral = sem.registros;
     E.presSisagua = M.presencaDePacote(sem.registros);
+    try { E.msb = (await (await fetch("geo/microrregioes.json")).json()).municipios; } catch { E.msb = {}; }
     if (banco) { const v = M.validaBanco(banco); if (v.ok) E.banco = v.banco; }
     recalculaBanco();
     $("carregando").hidden = true;
     $("sub-marca").textContent = `${fmt(E.sistemas.length)} sistemas da Saneago · SISAGUA de ${E.atualizado ? new Date(E.atualizado).toLocaleDateString("pt-BR") : "—"}`;
-    mostraAba(location.hash === "#banco" ? "banco" : "lacunas");
+    mostraAba(["#banco", "#bi"].includes(location.hash) ? location.hash.slice(1) : "lacunas");
   } catch (e) {
     document.body.classList.remove("bloqueado");
     $("carregando").hidden = true;

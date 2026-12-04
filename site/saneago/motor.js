@@ -198,7 +198,12 @@
 
   // ---------- CSV ----------
   function csv(linhasCsv) {
-    const q = (v) => { const s = v == null ? "" : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const q = (v) => {
+      let s = v == null ? "" : String(v);
+      // texto que começa com = + - @ viraria fórmula no Excel (nomes vindos de planilha importada); números ficam como estão
+      if (/^[=+\-@]/.test(s) && !/^-?\d[\d.,]*$/.test(s)) s = "'" + s;
+      return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
     return "﻿" + linhasCsv.map((l) => l.map(q).join(";")).join("\r\n");
   }
 

@@ -91,3 +91,8 @@ test("presença a partir do pacote é igual à das linhas", () => {
   const norm = (m) => JSON.stringify([...m].map(([f, g]) => [f, [...g].map(([k, p]) => [k, [...p.grupos].sort(), p.registros, [...p.origens], [...p.pontos]])]));
   assert.equal(norm(M.presencaDePacote(pac)), norm(M.presenca(regs)));
 });
+
+test("csv: texto que viraria fórmula ganha apóstrofo; número negativo e \r ficam certos", () => {
+  const t = M.csv([["=HYPERLINK(1)", "-1", "-0,5", "@x", "a\rb"]]);
+  assert.equal(t.replace(/^\uFEFF/, ""), `'=HYPERLINK(1);-1;-0,5;'@x;"a\rb"`);
+});

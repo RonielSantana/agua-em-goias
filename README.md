@@ -52,12 +52,22 @@ Página separada do painel, com a mesma senha, para o controle semestral dos sis
   e desde 2014, agrupada por município ou escritório regional; exporta os faltantes em CSV.
 - **Banco de dados**: os registros que completam os semestres faltantes ficam só no navegador; *Exportar banco*
   gera um `.json` que se importa da próxima vez. Semestre que passa a existir no SISAGUA deixa de usar o complemento.
-- Próximas fases: leitura dos PDFs do formulário semestral, BI com mapas e relatório configurável.
+- **BI**: indicadores, tendência por semestre, grupos e parâmetros acima do VMP, ranking que desce de nível com um
+  clique (Saneago › região › município › sistema, ou pela hierarquia importada), matriz parâmetro × unidade,
+  vigilância no mesmo recorte e lista dos resultados acima do VMP, com CSV. Três mapas: símbolos proporcionais
+  com cor, mapa de calor e coroplético pela taxa acima do VMP; o mapa aproxima no recorte aberto.
+  Resultado 100 vezes o VMP ou mais aparece com ⚠ (quase sempre erro de lançamento no SISAGUA), mas conta como está.
+- **Hierarquia**: na aba Banco, *Baixar modelo* traz todos os sistemas; preenchida a superintendência, a regional
+  e o distrito, *Importar* acrescenta esses níveis ao BI. Ela vai junto no banco exportado.
+- Próximas fases: leitura dos PDFs do formulário semestral e relatório configurável.
 
 | Arquivo | Para quê |
 |---|---|
 | `scripts/saneago.mjs` | junta os municípios e grava `saneago-sistemas`, `saneago-semestral` e `saneago-vigilancia` em `site/dados/` |
 | `site/saneago/motor.js` | regras (semestre exigível, situação, cobertura, banco), testadas com `node --test test/` |
+| `site/saneago/analise.js` | agregação do BI e do relatório (níveis, filtros, conformidade, agrotóxicos, vigilância, hierarquia), testada com `node --test test/` |
+| `site/saneago/bi.js` | a aba BI (D3) |
+| `site/saneago/geo/` | malha dos municípios de Goiás (IBGE) e microrregiões de saneamento (LC estadual nº 182/2023) |
 | `site/saneago/app.js` | a página |
 
 Rodar no computador: `node scripts/atualizar.mjs` (ou alguns municípios), `node scripts/saneago.mjs` e

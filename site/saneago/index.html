@@ -11,7 +11,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0">
 <link rel="stylesheet" href="saneago.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="motor.js"></script>
+<script src="analise.js"></script>
 </head>
 <body class="bloqueado">
 
@@ -37,7 +39,7 @@
     <nav class="abas" role="tablist">
       <button class="aba ativa" role="tab" data-aba="lacunas"><span class="ms">grid_on</span>Lacunas</button>
       <button class="aba" role="tab" data-aba="pdf" disabled title="Fase 2: aguardando PDFs de exemplo"><span class="ms">picture_as_pdf</span>Completar por PDF</button>
-      <button class="aba" role="tab" data-aba="bi" disabled title="Fase 3"><span class="ms">monitoring</span>BI</button>
+      <button class="aba" role="tab" data-aba="bi"><span class="ms">monitoring</span>BI</button>
       <button class="aba" role="tab" data-aba="relatorio" disabled title="Fase 4"><span class="ms">description</span>Relatório</button>
       <button class="aba" role="tab" data-aba="banco"><span class="ms">database</span>Banco de dados</button>
     </nav>
@@ -101,6 +103,71 @@
     </div>
   </section>
 
+
+  <!-- ===== BI ===== -->
+  <section data-painel="bi" hidden>
+    <div class="cartao filtros-bi">
+      <div class="trilha" id="bi-trilha"></div>
+      <div class="barra">
+        <label class="campo">Agrupar por<select id="bi-nivel"></select></label>
+        <label class="campo">De<select id="bi-ano-ini"></select></label>
+        <label class="campo">Até<select id="bi-ano-fim"></select></label>
+        <div class="campo">Pontos
+          <div class="seg" id="bi-pontos"><button data-v="tratada" class="ativo" title="Saída do tratamento e distribuição">Água tratada</button><button data-v="captacao" title="Água bruta: o VMP serve só de comparação">Captação</button><button data-v="todos">Todos</button></div>
+        </div>
+        <label class="campo">Origem<select id="bi-origem"><option value="todas">SISAGUA e PDF</option><option value="SISAGUA">Só SISAGUA</option><option value="PDF">Só PDF</option></select></label>
+        <label class="caixa campo-caixa"><input type="checkbox" id="bi-vig" checked> Vigilância (Secretaria de Saúde)</label>
+      </div>
+      <div class="barra">
+        <label class="campo">Grupo de parâmetros<select id="bi-grupo"></select></label>
+        <label class="campo">Classe de agrotóxico<select id="bi-classe"></select></label>
+        <label class="campo">Grupo químico<select id="bi-gquim"></select></label>
+        <label class="campo busca">Parâmetros específicos
+          <input id="bi-param" list="bi-params-lista" placeholder="Digite e escolha um parâmetro (pode escolher vários)">
+          <datalist id="bi-params-lista"></datalist>
+        </label>
+        <button class="btn" id="bi-limpar"><span class="ms">filter_alt_off</span>Limpar filtros</button>
+      </div>
+      <div class="chips" id="bi-chips"></div>
+    </div>
+
+    <div class="kpis" id="bi-kpis"></div>
+
+    <div class="cartao">
+      <div class="cartao-cab"><div><h2 id="bi-mapa-titulo">Mapa</h2><p class="sub" id="bi-mapa-sub"></p></div>
+        <div class="seg" id="bi-mapa-tipo"><button data-v="simbolos" class="ativo">Símbolos proporcionais</button><button data-v="calor">Mapa de calor</button><button data-v="coropletico">Coroplético</button></div></div>
+      <div class="mapa-area"><div id="bi-mapa" class="mapa"></div><div id="bi-mapa-legenda" class="mapa-legenda"></div></div>
+    </div>
+
+    <div class="duas">
+      <div class="cartao"><div class="cartao-cab"><div><h2>Por semestre</h2><p class="sub">Análises avaliadas (barras) e taxa acima do VMP (linha).</p></div></div><div id="bi-tendencia" class="grafico"></div></div>
+      <div class="cartao"><div class="cartao-cab"><div><h2>Por grupo de parâmetros</h2><p class="sub">Taxa de resultados acima do VMP, como no SISAGUA.</p></div></div><div id="bi-grupos" class="grafico"></div></div>
+    </div>
+
+    <div class="cartao">
+      <div class="cartao-cab"><div><h2 id="bi-ranking-titulo">Unidades</h2><p class="sub">Clique numa linha para detalhar. Clique no cabeçalho para ordenar.</p></div>
+        <button class="btn" id="bi-ranking-csv"><span class="ms">download</span>CSV</button></div>
+      <div class="grade-rolagem curta"><table class="tabela ranking" id="bi-ranking"></table></div>
+    </div>
+
+    <div class="duas">
+      <div class="cartao"><div class="cartao-cab"><div><h2>Parâmetros acima do VMP</h2><p class="sub">Quantidade de resultados acima do VMP e o maior resultado em relação ao VMP.</p></div></div><div id="bi-params" class="grafico"></div></div>
+      <div class="cartao" id="bi-vig-cartao"><div class="cartao-cab"><div><h2>Vigilância (Secretaria de Saúde)</h2><p class="sub">Amostras da vigilância nos mesmos sistemas e período. Mesmas referências do painel Água em Goiás.</p></div></div><div id="bi-vig-tabela"></div></div>
+    </div>
+
+    <div class="cartao">
+      <div class="cartao-cab"><div><h2>Matriz parâmetro × unidade</h2><p class="sub">Cor = taxa acima do VMP; número = resultados acima do VMP. Parâmetros com algum resultado acima do VMP e as unidades com mais análises.</p></div></div>
+      <div class="grade-rolagem curta"><table class="matriz" id="bi-matriz"></table></div>
+    </div>
+
+    <div class="cartao">
+      <div class="cartao-cab"><div><h2>Resultados acima do VMP</h2><p class="sub" id="bi-foras-sub"></p></div>
+        <button class="btn" id="bi-foras-csv"><span class="ms">download</span>CSV completo</button></div>
+      <div class="grade-rolagem curta"><table class="tabela" id="bi-foras"></table></div>
+    </div>
+    <div id="bi-dica" class="tooltip" hidden></div>
+  </section>
+
   <!-- ===== Banco de dados ===== -->
   <section data-painel="banco" hidden>
     <div class="cartao">
@@ -113,6 +180,17 @@
         <button class="btn perigo" id="b-limpar"><span class="ms">delete</span>Limpar deste navegador</button>
       </div>
       <p id="banco-msg" class="msg" hidden></p>
+    </div>
+    <div class="cartao">
+      <div class="cartao-cab"><div><h2>Hierarquia da Saneago</h2>
+        <p class="sub">Superintendência, regional e distrito de cada sistema. Baixe o modelo, preencha (por código do sistema ou por município) e importe em CSV ou XLSX. Fica no mesmo arquivo do banco.</p></div></div>
+      <div class="barra">
+        <button class="btn" id="b-modelo-hier"><span class="ms">download</span>Baixar modelo (CSV)</button>
+        <label class="btn primario"><span class="ms">upload_file</span>Importar hierarquia (CSV/XLSX)<input id="b-importar-hier" type="file" accept=".csv,.xlsx,.xls" hidden></label>
+        <button class="btn perigo" id="b-limpar-hier"><span class="ms">delete</span>Limpar hierarquia</button>
+      </div>
+      <p id="hier-msg" class="msg" hidden></p>
+      <p class="sub" id="hier-resumo"></p>
     </div>
     <div class="cartao">
       <div class="cartao-cab"><div><h2>Semestres complementados</h2><p class="sub">Por sistema e semestre, com a origem dos registros.</p></div></div>
@@ -132,5 +210,6 @@
 </dialog>
 
 <script src="app.js"></script>
+<script src="bi.js"></script>
 </body>
 </html>
