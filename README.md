@@ -49,7 +49,9 @@ Página separada do painel, com a mesma senha, para o controle semestral dos sis
 (desenho em `docs/saneago-semestral/desenho.md`).
 
 - **Lacunas**: grade sistema × semestre (completo, incompleto, ausente, não exigível) com janelas de 5 e 10 anos
-  e desde 2014, agrupada por município ou escritório regional; exporta os faltantes em CSV.
+  e desde 2014, agrupada por município ou escritório regional; exporta os faltantes em CSV. "Completo" segue a
+  frequência mínima de cada grupo na Portaria GM/MS nº 888/2021 (subprodutos da desinfecção anuais em SAA de
+  manancial subterrâneo com menos de 50 mil habitantes; o resto, semestral).
 - **Banco de dados**: os registros que completam os semestres faltantes ficam só no navegador; *Exportar banco*
   gera um `.json` que se importa da próxima vez. Semestre que passa a existir no SISAGUA deixa de usar o complemento.
 - **BI**: indicadores, tendência por semestre, grupos e parâmetros acima do VMP, ranking que desce de nível com um

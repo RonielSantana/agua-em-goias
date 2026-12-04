@@ -269,7 +269,7 @@ const Rel = (() => {
         ["Avaliados", "Resultados com valor e VMP, os que entram na taxa."],
         ["Taxa acima do VMP", "Resultados acima do VMP divididos pelos avaliados."],
         ["Semestral exigível", "Semestre já encerrado de um sistema que estava no cadastro da Saneago naquele ano."],
-        ["Completo, incompleto, ausente", `Semestre com os cinco grupos esperados, com algum grupo faltando ou sem nenhum resultado.`],
+        ["Completo, incompleto, ausente", `Semestre que cumpre a frequência mínima de cada grupo (Portaria GM/MS nº 888/2021), com algum grupo exigido faltando ou sem nenhum resultado.`],
         ["MSB", "Microrregião de Saneamento Básico (Oeste, Centro e Leste), da LC estadual nº 182/2023."],
         ["⚠", `Resultado com ${A.SUSPEITO} vezes o VMP ou mais, provável erro de lançamento.`],
       ].map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join("") + `</dl>`);

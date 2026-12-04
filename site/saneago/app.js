@@ -113,7 +113,7 @@ function contexto() {
 }
 // Cobertura de 10 anos de cada sistema (para o BI), refeita quando o banco muda.
 function cobertura10() {
-  if (!E.cob10) { const s10 = M.janela(E.ultimo, 20); E.cob10 = new Map(E.sistemas.map((s) => [s.codigo, M.cobertura(s, s10, E.pres, E.ultimoAnoCadastro)])); }
+  if (!E.cob10) { const s10 = M.janela(E.ultimo, 20); E.cob10 = new Map(E.sistemas.map((s) => [s.codigo, M.cobertura(s, s10, E.pres, E.ultimoAnoCadastro, E.ultimo)])); }
   return E.cob10;
 }
 
@@ -140,14 +140,14 @@ function calcula() {
   const linhas = [];
   for (const s of E.sistemas) {
     if (E.tipo && s.tipo !== E.tipo) continue;
-    const cel = sems.map((x) => ({ x, ...M.situacao(s, x, E.pres, E.ultimoAnoCadastro) }));
+    const cel = sems.map((x) => ({ x, ...M.situacao(s, x, E.pres, E.ultimoAnoCadastro, E.ultimo) }));
     if (!cel.some((c) => c.exigivel || c.p)) continue; // fora do período inteiro
-    const cob = M.cobertura(s, sems, E.pres, E.ultimoAnoCadastro);
+    const cob = M.cobertura(s, sems, E.pres, E.ultimoAnoCadastro, E.ultimo);
     if (E.mostrar === "falta" && !(cob.ausente || cob.incompleto)) continue;
     if (E.mostrar === "semdado" && cob.comDado) continue;
     const mun = nomeMun(s.ibge);
     if (termo && !semAcento(`${s.nome} ${s.codigo} ${mun} ${s.etas.join(" ")}`).includes(termo)) continue;
-    linhas.push({ s, mun, cel, cob, c5: M.cobertura(s, s5, E.pres, E.ultimoAnoCadastro), c10: M.cobertura(s, s10, E.pres, E.ultimoAnoCadastro), anos: M.anosComDado(s.codigo, E.pres) });
+    linhas.push({ s, mun, cel, cob, c5: M.cobertura(s, s5, E.pres, E.ultimoAnoCadastro, E.ultimo), c10: M.cobertura(s, s10, E.pres, E.ultimoAnoCadastro, E.ultimo), anos: M.anosComDado(s.codigo, E.pres) });
   }
   const chave = (l) => (E.agrupar === "escritorio" ? escritorio(l.s) : E.agrupar === "municipio" ? l.mun : "");
   linhas.sort((a, b) => chave(a).localeCompare(chave(b), "pt-BR") || a.mun.localeCompare(b.mun, "pt-BR") || a.s.codigo.localeCompare(b.s.codigo));
@@ -240,12 +240,16 @@ function desenhaGrade() {
 function abreDetalhe(l, i) {
   const c = l.cel[i], s = l.s;
   const grupos = M.GRUPOS.map((g) => {
-    const tem = c.p && c.p.grupos.has(g), esperado = M.GRUPOS_ESPERADOS.includes(g);
-    return `<li class="${tem ? "tem" : esperado ? "falta" : ""}">${tem ? "✓" : esperado ? "✗" : "–"} ${esc(g)}${esperado ? "" : " (não define a situação)"}</li>`;
+    const tem = !!c.p?.grupos.has(g), r = c.regra.find((x) => x.grupo === g);
+    if (!r) return `<li class="${tem ? "tem" : ""}">${tem ? "✓" : "–"} ${esc(g)} (não define a situação)</li>`;
+    const ok = r.cumpridoEm || r.aCumprir, freq = `exigido ${M.FREQUENCIAS[r.freq]}`;
+    const nota = r.tem ? freq : r.cumpridoEm ? `${freq}: veio em ${r.cumpridoEm}` : r.aCumprir ? `${freq}: ainda pode vir no ${c.x.ano}/2` : freq;
+    return `<li class="${ok ? "tem" : "falta"}">${r.tem ? "✓" : ok ? "○" : "✗"} ${esc(g)} <span class="sub">(${nota})</span></li>`;
   }).join("");
+  const man = M.manancialDe(s, c.x.ano);
   $("detalhe-corpo").innerHTML = `
     <h3>${esc(s.nome)}</h3>
-    <p class="sub">${s.codigo} · ${s.tipo} · ${esc(l.mun)}${s.escritorios.length ? " · " + esc(s.escritorios.join(", ")) : ""}</p>
+    <p class="sub">${s.codigo} · ${s.tipo}${man ? ` · manancial ${man === "superficial" ? "superficial" : "subterrâneo"}` : ""} · ${esc(l.mun)}${s.escritorios.length ? " · " + esc(s.escritorios.join(", ")) : ""}</p>
     <p><b>${c.x.chave}</b> &nbsp;<span class="etiqueta ${c.situacao}">${M.SITUACOES[c.situacao]}</span>${c.p && !c.exigivel ? " · semestre não exigível (sistema fora do cadastro da Saneago nesse ano)" : ""}</p>
     ${c.p ? `<p>${fmt(c.p.registros)} registro(s) · origem: ${[...c.p.origens].join(" e ")} · pontos: ${esc([...c.p.pontos].join(", ") || "—")}</p>` : `<p>Nenhum registro deste semestre no SISAGUA nem no banco de complemento.</p>`}
     <p><b>Grupos de parâmetros</b></p><ul>${grupos}</ul>
@@ -429,7 +433,6 @@ function eventos() {
   if (guarda.ler("tema") === "escuro") document.documentElement.dataset.tema = "escuro";
   eventos();
   $("f-janela").querySelectorAll("button").forEach((x) => x.classList.toggle("ativo", x.dataset.v === E.janela));
-  $("txt-grupos").textContent = M.GRUPOS_ESPERADOS.join(", ");
   try {
     if (await Cofre.inicia()) {
       $("b-sair").hidden = false;

@@ -40,9 +40,15 @@ Rascunho de desenho, 04/12/2026. Área nova do site (`site/saneago/`), atrás da
 
 - **Sistema exigível num semestre**: forma SAA ou SAC da Saneago com cadastro naquele ano (2026 usa o cadastro de 2025).
 - **Semestre exigível**: já terminado na data de hoje. Em 04/12/2026, o último é 2026/1.
-- **Situação de cada sistema × semestre**: `completo` (todos os grupos esperados), `incompleto` (faltam grupos),
-  `ausente` (nada), `não exigível`. Os grupos esperados ficam numa tabela editável (padrão: inorgânicas, orgânicas,
-  agrotóxicos, organolépticos e produtos secundários da desinfecção; radioatividade à parte).
+- **Situação de cada sistema × semestre**: `completo` (cumpre a frequência de cada grupo), `incompleto` (falta grupo
+  exigido), `ausente` (nada), `não exigível`. Frequência mínima pela Portaria GM/MS nº 888/2021 (`esperadosDe` em
+  `motor.js`): inorgânicas, orgânicas, agrotóxicos e organolépticos todo semestre (Anexos 13 e 15, "demais
+  parâmetros"); produtos secundários da desinfecção todo semestre, menos em SAA de manancial subterrâneo com menos
+  de 50 mil habitantes, em que basta uma vez por ano (Anexo 13). Grupo anual conta como cumprido nos dois semestres
+  do ano; no 1º semestre, enquanto o 2º não termina, fica "a cumprir". O tipo de manancial vem do cadastro do
+  SISAGUA (captação superficial ou subterrânea, por ano; sem informação, vale a regra semestral). Radioatividade
+  (art. 37, § 7º) quase não é lançada no SISAGUA e fica fora da situação. A mesma regra vale para os anos
+  anteriores a 2021.
 - **Janelas**: 10 anos = 2016/2 a 2026/1 (20 semestres); 5 anos = 2021/2 a 2026/1 (10 semestres). Também a lista de
   todos os anos com dado, desde 2014.
 - **Conformidade**: resultado acima do VMP = fora do padrão, contado na água tratada (saída do tratamento e

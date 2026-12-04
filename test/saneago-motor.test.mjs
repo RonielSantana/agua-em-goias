@@ -49,6 +49,36 @@ test("dado em semestre não exigível aparece, mas não entra na cobertura", () 
   assert.equal(c.exigiveis, 4); assert.equal(c.ausente, 4); assert.equal(c.comDado, 1); assert.equal(c.pct, 0);
 });
 
+test("frequência: subprodutos anuais em SAA subterrâneo pequeno, semestrais nos demais", () => {
+  const PSD = "Produtos Secundários de Desinfecção";
+  const sub = { codigo: "S520005000001", tipo: "SAA", anos: { 2024: 3000, 2025: 3100 }, manancial: { 2024: "subterraneo" } };
+  const freq = (s, ano) => M.esperadosDe(s, ano).find((g) => g.grupo === PSD).freq;
+  assert.equal(freq(sub, 2025), "anual"); // ano sem manancial no cadastro usa o mais próximo
+  assert.equal(freq({ ...sub, anos: { 2025: 60000 } }, 2025), "semestral");
+  assert.equal(freq({ ...sub, manancial: { 2025: "superficial" } }, 2025), "semestral");
+  assert.equal(freq({ ...sub, tipo: "SAC" }, 2025), "semestral");
+  assert.equal(freq({ ...sub, manancial: undefined }, 2025), "semestral"); // sem informação, a regra mais exigente
+  assert.ok(M.esperadosDe(sub, 2025).filter((g) => g.grupo !== PSD).every((g) => g.freq === "semestral"));
+
+  const quatro = (ano, s) => M.GRUPOS_ESPERADOS.filter((g) => g !== PSD).map((g) => reg(ano, s, g));
+  // 2024: subprodutos só no 2º semestre → os dois semestres completos
+  const pres = M.presenca([...quatro(2024, 1), ...quatro(2024, 2), reg(2024, 2, PSD), ...quatro(2025, 1), ...quatro(2025, 2), ...quatro(2026, 1)]);
+  const sit = (a, x, ultimo) => M.situacao(sub, M.sem(a, x), pres, 2025, ultimo);
+  assert.equal(sit(2024, 1).situacao, "completo");
+  assert.equal(sit(2024, 1).regra.find((g) => g.grupo === PSD).cumpridoEm, "2024/2");
+  assert.equal(sit(2024, 2).situacao, "completo");
+  // 2025: nenhum semestre trouxe subprodutos → os dois incompletos
+  assert.deepEqual(sit(2025, 1).faltam, [PSD]); assert.equal(sit(2025, 2).situacao, "incompleto");
+  // 2026/1 com o 2º semestre ainda aberto: subprodutos "a cumprir", não falta
+  const r = sit(2026, 1, M.sem(2026, 1));
+  assert.equal(r.situacao, "completo"); assert.equal(r.regra.find((g) => g.grupo === PSD).aCumprir, true);
+  // o mesmo semestre num sistema de manancial superficial fica incompleto
+  assert.equal(M.situacao({ ...sub, manancial: { 2024: "superficial" } }, M.sem(2024, 1), pres, 2025).situacao, "incompleto");
+  // cobertura passa o último semestre fechado adiante
+  const c = M.cobertura(sub, M.desde(2024, M.sem(2026, 1)), pres, 2025);
+  assert.deepEqual([c.exigiveis, c.completo, c.incompleto], [5, 3, 2]);
+});
+
 test("cobertura e soma", () => {
   const pres = M.presenca([...todos(2024, 1), ...todos(2024, 2), reg(2025, 1, "Agrotóxicos")]);
   const c = M.cobertura(sistema, M.desde(2024, M.sem(2025, 2)), pres, 2025);

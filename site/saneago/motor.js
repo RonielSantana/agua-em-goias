@@ -11,6 +11,28 @@
   const GRUPOS = ["Substâncias Inorgânicas", "Substâncias Orgânicas", "Agrotóxicos", "Parâmetros Organolépticos",
     "Produtos Secundários de Desinfecção", "Radioatividade", "Outros"];
   const GRUPOS_ESPERADOS = GRUPOS.slice(0, 5);
+  const PSD = GRUPOS[4];
+
+  // ---------- frequência mínima de cada grupo (Portaria GM/MS nº 888/2021) ----------
+  // "Demais parâmetros" (inorgânicas, orgânicas, agrotóxicos, organolépticos): 1 amostra semestral na saída do
+  // tratamento, em SAA (Anexo 13) e SAC (Anexo 15). Produtos secundários da desinfecção em SAA (Anexo 13): manancial
+  // superficial, bimestral na rede (todo semestre); subterrâneo, anual abaixo de 50 mil habitantes e semestral acima.
+  // SAC não tem linha própria para eles no Anexo 15, então seguem os demais parâmetros (semestral).
+  // Radioatividade (art. 37, § 7º, semestral) quase não é lançada no SISAGUA e fica fora da situação.
+  const POP_PSD_ANUAL = 50000;
+  const valorDoAno = (porAno, ano) => {
+    if (!porAno) return undefined;
+    if (porAno[ano] != null) return porAno[ano];
+    const anos = Object.keys(porAno).map(Number).sort((a, b) => Math.abs(a - ano) - Math.abs(b - ano) || b - a);
+    return anos.length ? porAno[anos[0]] : undefined; // ano sem cadastro: o mais próximo
+  };
+  const manancialDe = (sistema, ano) => valorDoAno(sistema.manancial, ano) || null;
+  // [{ grupo, freq: "semestral" | "anual" }] para o sistema no ano.
+  function esperadosDe(sistema, ano) {
+    const anualPsd = sistema.tipo === "SAA" && manancialDe(sistema, ano) === "subterraneo" && (valorDoAno(sistema.anos, ano) || 0) < POP_PSD_ANUAL;
+    return GRUPOS_ESPERADOS.map((grupo) => ({ grupo, freq: grupo === PSD && anualPsd ? "anual" : "semestral" }));
+  }
+  const FREQUENCIAS = { semestral: "todo semestre", anual: "uma vez por ano" };
   const SITUACOES = { completo: "Completo", incompleto: "Incompleto", ausente: "Ausente", nao: "Não exigível" };
 
   // ---------- semestres ----------
@@ -104,21 +126,30 @@
     if (ano > ultimoAnoCadastro) return anos[ultimoAnoCadastro] != null;
     return false;
   }
-  function situacao(sistema, x, pres, ultimoAnoCadastro, esperados = GRUPOS_ESPERADOS) {
-    const p = pres.get(sistema.codigo)?.get(x.chave);
-    if (p && p.registros) {
-      const faltam = esperados.filter((g) => !p.grupos.has(g));
-      return { situacao: faltam.length ? "incompleto" : "completo", faltam, p, exigivel: exigivel(sistema, x.ano, ultimoAnoCadastro) };
-    }
+  // Situação do semestre x. Grupo anual: vale se veio em qualquer semestre do ano; no 1º semestre, se o 2º ainda
+  // não terminou (ultimo = último semestre fechado), o grupo fica "a cumprir" e não conta como falta.
+  // regra: [{ grupo, freq, tem, cumpridoEm, aCumprir }] para o detalhe.
+  function situacao(sistema, x, pres, ultimoAnoCadastro, ultimo) {
+    const f = pres.get(sistema.codigo), p = f?.get(x.chave);
+    const outro = f?.get(`${x.ano}/${x.s === 1 ? 2 : 1}`);
+    const segundoAberto = x.s === 1 && ultimo && (ultimo.ano < x.ano || (ultimo.ano === x.ano && ultimo.s < 2));
+    const regra = esperadosDe(sistema, x.ano).map(({ grupo, freq }) => {
+      const tem = !!p?.grupos.has(grupo);
+      const noOutro = freq === "anual" && !tem && !!outro?.grupos.has(grupo);
+      return { grupo, freq, tem, cumpridoEm: tem ? x.chave : noOutro ? `${x.ano}/${x.s === 1 ? 2 : 1}` : null, aCumprir: freq === "anual" && !tem && !noOutro && segundoAberto };
+    });
+    const faltam = regra.filter((g) => !g.cumpridoEm && !g.aCumprir).map((g) => g.grupo);
+    if (p && p.registros)
+      return { situacao: faltam.length ? "incompleto" : "completo", faltam, regra, p, exigivel: exigivel(sistema, x.ano, ultimoAnoCadastro) };
     return exigivel(sistema, x.ano, ultimoAnoCadastro)
-      ? { situacao: "ausente", faltam: esperados.slice(), p: null, exigivel: true }
-      : { situacao: "nao", faltam: [], p: null, exigivel: false };
+      ? { situacao: "ausente", faltam, regra, p: null, exigivel: true }
+      : { situacao: "nao", faltam: [], regra, p: null, exigivel: false };
   }
   // Contagem de um sistema numa lista de semestres (só os exigíveis entram no denominador).
-  function cobertura(sistema, semestres, pres, ultimoAnoCadastro, esperados) {
+  function cobertura(sistema, semestres, pres, ultimoAnoCadastro, ultimo = semestres.at(-1)) {
     const c = { exigiveis: 0, completo: 0, incompleto: 0, ausente: 0, comDado: 0 };
     for (const x of semestres) {
-      const r = situacao(sistema, x, pres, ultimoAnoCadastro, esperados);
+      const r = situacao(sistema, x, pres, ultimoAnoCadastro, ultimo);
       if (r.p) c.comDado++;
       if (!r.exigivel) continue;
       c.exigiveis++;
@@ -207,7 +238,7 @@
     return "﻿" + linhasCsv.map((l) => l.map(q).join(";")).join("\r\n");
   }
 
-  return { GRUPOS, GRUPOS_ESPERADOS, SITUACOES, sem, ultimoFechado, anterior, janela, desde, linhas, presenca, presencaDePacote, juntaPresenca,
+  return { GRUPOS, GRUPOS_ESPERADOS, POP_PSD_ANUAL, FREQUENCIAS, esperadosDe, manancialDe, SITUACOES, sem, ultimoFechado, anterior, janela, desde, linhas, presenca, presencaDePacote, juntaPresenca,
     exigivel, situacao, cobertura, soma, anosComDado, FORMATO, VERSAO, CAMPOS, novoBanco, chaveRegistro, validaBanco,
     acrescenta, mesclaBancos, separaComplemento, csv };
 });

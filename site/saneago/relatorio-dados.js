@@ -109,7 +109,7 @@
     let pop = 0, nSist = 0;
     for (const s of d.sistemas) {
       if (!A.noFoco(f.foco, s.codigo, s.ibge, ctx)) continue;
-      const c = M.cobertura(s, sems, d.pres, d.ultimoAnoCadastro);
+      const c = M.cobertura(s, sems, d.pres, d.ultimoAnoCadastro, d.ultimo);
       if (!c.exigiveis) continue;
       nSist++; pop += s.anos?.[d.ultimoAnoCadastro] || 0;
       const [uk, un] = A.unidade(quebra, s.codigo, s.ibge, ctx);
@@ -196,7 +196,7 @@
 
     // cobertura
     const C = [];
-    C.push(`O semestre é exigível depois que termina, para os sistemas que estão no cadastro da Saneago naquele ano. Ele conta como completo quando traz resultado dos cinco grupos esperados (${lista(M.GRUPOS_ESPERADOS.map(minusculo))}), incompleto quando falta algum grupo e ausente quando não tem nenhum resultado. A cobertura vale para todos os parâmetros, pontos e origens (SISAGUA e PDF), qualquer que seja o filtro do relatório.`);
+    C.push(`O semestre é exigível depois que termina, para os sistemas que estão no cadastro da Saneago naquele ano. Ele conta como completo quando cumpre a frequência mínima da Portaria GM/MS nº 888/2021: ${lista(M.GRUPOS_ESPERADOS.slice(0, 4).map(minusculo))} todo semestre; ${minusculo(M.GRUPOS_ESPERADOS[4])} também todo semestre, menos nos SAA de manancial subterrâneo com menos de ${fmt(M.POP_PSD_ANUAL)} habitantes, em que basta uma vez por ano. Fica incompleto quando falta algum grupo exigido e ausente quando não tem nenhum resultado. A cobertura vale para todos os parâmetros, pontos e origens (SISAGUA e PDF), qualquer que seja o filtro do relatório.`);
     if (c.exigiveis) C.push(`No período, ${plural(rel.cobertura.sistemas, "sistema tinha", "sistemas tinham")} semestrais exigíveis, somando ${fmt(c.exigiveis)}: ${fmt(c.completo)} completos (${pct(c.pct)}), ${fmt(c.incompleto)} incompletos e ${fmt(c.ausente)} ausentes. ${rel.semDado.length ? `${plural(rel.semDado.length, "sistema não tem", "sistemas não têm")} nenhum resultado no período; a lista está nos anexos.` : "Todos os sistemas têm algum resultado no período."}`);
     T.cobertura = C;
 

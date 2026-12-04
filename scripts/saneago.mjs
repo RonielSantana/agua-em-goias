@@ -22,7 +22,8 @@ export function empacota(lista) {
 }
 const desempacota = (o) => (o && o.__c && o.__v ? o.__v.map((l) => Object.fromEntries(o.__c.map((c, i) => [c, l[i]]))) : o || []);
 
-// Cadastro de Goiás → sistemas da Saneago (SAA e SAC), com a população de cada ano.
+// Cadastro de Goiás → sistemas da Saneago (SAA e SAC), com a população e o tipo de manancial de cada ano
+// ("superficial" se tem alguma captação superficial, senão "subterraneo"; a frequência dos subprodutos depende disso).
 export function sistemasDoCadastro(populacao, tratamento) {
   const sist = new Map();
   for (const r of populacao) {
@@ -31,6 +32,8 @@ export function sistemasDoCadastro(populacao, tratamento) {
     const ano = Number(r.ano);
     if (!s.ultimoNome || ano >= s.ultimoNome) { s.nome = r.nome; s.tipo = r.tipo; s.ibge = r.ibge; s.ultimoNome = ano; }
     s.anos[ano] = (s.anos[ano] || 0) + (Number(r.pop) || 0);
+    if (r.capt_superficial === "S") (s.manancial ||= {})[ano] = "superficial";
+    else if (r.capt_subterranea === "S" && !s.manancial?.[ano]) (s.manancial ||= {})[ano] = "subterraneo";
     sist.set(r.forma, s);
   }
   for (const r of tratamento) {
