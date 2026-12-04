@@ -50,7 +50,7 @@
     tiodicarbe: ["Tiodicarbe", AGR, "µg/L"], tiram: ["Tiram", AGR, "µg/L"], trifluralina: ["Trifluralina", AGR, "µg/L"],
 
     "12diclorobenzeno": ["1,2 Diclorobenzeno", ORGL, "mg/L"], "14diclorobenzeno": ["1,4 Diclorobenzeno", ORGL, "mg/L"],
-    aluminio: ["Alumínio", ORGL, "mg/L"], amoniacomonh3: ["Amônia (como N)", ORGL, "mg/L"],
+    aluminio: ["Alumínio", ORGL, "mg/L"], amoniacomonh3: ["Amônia (como NH3)", ORGL, "mg/L"],
     cloretos: ["Cloreto", ORGL, "mg/L"], cloreto: ["Cloreto", ORGL, "mg/L"], durezatotal: ["Dureza total", ORGL, "mg/L"],
     ferro: ["Ferro", ORGL, "mg/L"], manganes: ["Manganês", ORGL, "mg/L"], monoclorobenzeno: ["Monoclorobenzeno", ORGL, "mg/L"],
     sulfato: ["Sulfato", ORGL, "mg/L"], sulfetodehidrogenio: ["Sulfeto de hidrogênio", ORGL, "mg/L"], sodio: ["Sódio", ORGL, "mg/L"],
@@ -66,9 +66,13 @@
   };
   // nomes que o laboratório grava de outro jeito do SISAGUA; aparecem no "Como funciona" e nos avisos
   const APROXIMADOS = {
-    amoniacomonh3: "Amônia (como NH3) entra como \"Amônia (como N)\", sem conversão (o VMP do SISAGUA, 1,2 mg/L, é o da Portaria para NH3)",
     solidostotais: "Sólidos totais entra como \"Sólidos Dissolvidos totais\"",
   };
+
+  // nome que o laboratório usa e o SISAGUA grava de outro jeito: o registro fica com o nome do laboratório, mas o
+  // ponto × parâmetro e o VMP vêm do nome do SISAGUA (o VMP de 1,2 mg/L do SISAGUA é o da Portaria para NH3)
+  const EQUIVALENTE = { "Amônia (como NH3)": "Amônia (como N)" };
+  const nomeSisagua = (nome) => EQUIVALENTE[nome] || nome;
 
   const unidadeLab = (u) => { const s = String(u ?? "").trim().replace(/μ/g, "µ"); return s === "-" ? "" : s; };
   // mg/L ↔ µg/L quando o laboratório usa outra unidade que o SISAGUA (Etilbenzeno, Tolueno, Xilenos)
@@ -261,5 +265,5 @@
   const ORDEM_TIPO = [CAPTACAO, SAIDA, REDE];
   const tipoDosBlocos = (tipos) => ORDEM_TIPO.find((t) => tipos.includes(t)) || REDE;
 
-  return { analisa, le, sugereSistema, tipoDosBlocos, tipoDoPonto, municipioDe, numero, chave, PARAMS, CAPTACAO, SAIDA, REDE };
+  return { analisa, le, sugereSistema, tipoDosBlocos, nomeSisagua, tipoDoPonto, municipioDe, numero, chave, PARAMS, CAPTACAO, SAIDA, REDE };
 });

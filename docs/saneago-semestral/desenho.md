@@ -110,6 +110,14 @@ Rascunho de desenho, 04/12/2026. Área nova do site (`site/saneago/`), atrás da
    "< 0,5" escrito no resultado vira −1 com aviso; VMP em faixa não vira valor; o cabeçalho para em qualquer rótulo
    de pessoa ou contato; arquivo com dúvida (código do nome diferente, semestre aberto, coleta fora do semestre)
    vem desmarcado.
+   Formulário impresso pelo navegador (12 PDFs de 2026/1, em 2026-12-04): a página começa logo abaixo do cabeçalho
+   da impressão (data/hora e nome do arquivo, no alto), então o leitor só descarta o topo até 30 pt, não mais 70;
+   sem isso a seção 1.2 e o primeiro bloco da página se perdiam. Rótulo do cabeçalho partido em duas linhas
+   ("Código do SAA" / "(Sisagua)") também encerra o valor ao lado. Nome com uma letra de diferença do SISAGUA
+   ("Protioconazol-Destio" contra "ProticonazolDestio" lá) casa quando é longo e não há empate. Conferido contra as
+   planilhas do laboratório (mesmo município, parâmetro e data): 1.101 de 1.259 registros com o mesmo valor; 155
+   marcados "< LD"/"< LQ" no PDF com valor do laboratório abaixo do LD informado; 3 (Cobre na captação) com valor no
+   PDF e sem Cobre no ponto de captação do laboratório. Os 16 PDFs antigos dão o mesmo resultado de antes.
 3. **BI e mapas** (C4 + C5 + microrregiões + malha do IBGE). Feito: agregação em `site/saneago/analise.js`
    (testada), aba em `site/saneago/bi.js`. Escolhas: a trilha inteira filtra (região › escritório não mostra o
    escritório fora da região); sistemas sem coordenada no SISAGUA ficam em espiral no centro do município;
@@ -127,9 +135,9 @@ Rascunho de desenho, 04/12/2026. Área nova do site (`site/saneago/`), atrás da
    bloco "Protocolo" é um ponto, identificado entre planilhas pelo município e pelo número do ponto do laboratório.
    O nome do parâmetro é traduzido para o do SISAGUA por uma tabela fixa (88 parâmetros do SISAGUA, com as grafias do laboratório); entra só a combinação ponto ×
    parâmetro que o SISAGUA já usa no controle semestral, o que tira a rotina (turbidez e pH na rede, cloro,
-   coliformes). "Não Detectado" vira −1; etilbenzeno, tolueno e xilenos passam de mg/L para µg/L; amônia (como
-   NH3) entra como "Amônia (como N)" e sólidos totais como "Sólidos Dissolvidos totais", sem conversão, como o
-   SISAGUA mostra esses resultados; VMP do SISAGUA, LD e LQ vazios. O tipo de ponto sai da descrição (água bruta,
+   coliformes). "Não Detectado" vira −1; etilbenzeno, tolueno e xilenos passam de mg/L para µg/L; amônia fica
+   "Amônia (como NH3)", como o laboratório mede (escolha do usuário), com o ponto e o VMP do "Amônia (como N)" do
+   SISAGUA; sólidos totais entram como "Sólidos Dissolvidos totais", sem conversão; VMP do SISAGUA, LD e LQ vazios. O tipo de ponto sai da descrição (água bruta,
    saída, rede); ponto com agrotóxicos e descrição vaga conta como saída. O sistema é sugerido pelo nome (palavras
    do setor e da descrição contra o nome e as ETAs do sistema, com uma letra de tolerância e numeral romano como
    desempate) e só entra depois de aceito; o vínculo fica no banco em `pontosLab`, só com o número do ponto.

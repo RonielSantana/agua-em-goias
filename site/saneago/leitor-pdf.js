@@ -101,10 +101,10 @@
     const direita = (re) => {
       const r = p1.find((i) => re.test(sa(i.s)));
       if (!r) return null;
-      // o valor vai até o próximo rótulo da mesma linha ("ALEXANIA" para antes de "Semestre/Ano")
-      const lin = p1.filter((i) => Math.abs(i.y - r.y) < 4 && i.x > r.x + r.w - 1).sort((a, b) => a.x - b.x);
-      const fim = lin.findIndex((i) => ROTULO_CAB.test(sa(i.s)));
-      if (fim >= 0) lin.length = fim;
+      // o valor vai até o próximo rótulo da mesma linha ("ALEXANIA" para antes de "Semestre/Ano"); rótulo partido
+      // em duas linhas ("Código do SAA" / "(Sisagua)") fica um pouco acima ou abaixo do valor, mas também o encerra
+      const corte = Math.min(...p1.filter((i) => Math.abs(i.y - r.y) < 8 && i.x > r.x + r.w - 1 && ROTULO_CAB.test(sa(i.s))).map((i) => i.x));
+      const lin = p1.filter((i) => Math.abs(i.y - r.y) < 4 && i.x > r.x + r.w - 1 && i.x < corte).sort((a, b) => a.x - b.x);
       return lin.length ? lin.map((i) => i.s).join(" ").replace(/\s+/g, " ").trim() : null;
     };
     const todo = p1.map((i) => i.s).join(" ");
@@ -135,11 +135,19 @@
   // vmps = { "parametro|unidade": vmp } do SISAGUA, para o VMP que o formulário não trouxe.
   function analisa(paginas, { nomes = [], vmps: vmpsRef = {}, arquivo = "" } = {}) {
     const cab = cabecalho(paginas), avisos = [], blocos = [];
-    const canon = new Map(nomes.map((n) => [sa(n).replace(/[\s,]/g, ""), n]));
+    const chave = (n) => sa(n).replace(/[\s,-]/g, "");
+    const canon = new Map(nomes.map((n) => [chave(n), n]));
+    // nome com uma letra de diferença do SISAGUA (lá está "Protioconazol + ProticonazolDestio"): só nome longo e sem empate
+    const umaLetra = (a, b) => {
+      if (Math.abs(a.length - b.length) > 1) return false;
+      let i = 0; while (i < a.length && a[i] === b[i]) i++;
+      return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+    };
+    const parecido = (k) => { if (k.length < 12) return null; const c = [...canon.keys()].filter((x) => umaLetra(k, x)); return c.length === 1 ? canon.get(c[0]) : null; };
     let ponto = null, grupo = null, colunas = null, atual = null;
 
     paginas.forEach((pg, ip) => {
-      const itens = pg.itens.filter((i) => !i.oculto && i.y > 70 && !/^formulario de controle semestral/.test(sa(i.s)) && !/^sistema de informacao de vigilancia/.test(sa(i.s)));
+      const itens = pg.itens.filter((i) => !i.oculto && i.y > 30 && !/^formulario de controle semestral/.test(sa(i.s)) && !/^sistema de informacao de vigilancia/.test(sa(i.s)));
       const rotulos = itens.filter((i) => ROTULO.test(sa(i.s)) && i.x < pg.w * 0.45);
       if (!rotulos.length && !itens.some(marcador)) return;
       const xRot = rotulos.length ? Math.min(...rotulos.map((i) => i.x)) : pg.w * 0.3;
@@ -244,8 +252,8 @@
       // nos subprodutos, o número do bimestre vem colado ao nome ("Trihalometanos2", "Clorato3")
       if (b.grupo === PSD) nomeBruto = nomeBruto.replace(/(\D)[1-3]$/, "$1");
       if (!nomeBruto) { if (b.linhas.length > 1) avisos.push(`bloco sem nome de parâmetro (${b.grupo || "?"}, ${b.ponto || "?"})`); continue; }
-      const chaveNome = sa(nomeBruto).replace(/[\s,]/g, "");
-      const parametro = canon.get(chaveNome) || canon.get(chaveNome + "total") || nomeBruto;
+      const chaveNome = chave(nomeBruto);
+      const parametro = canon.get(chaveNome) || canon.get(chaveNome + "total") || parecido(chaveNome) || nomeBruto;
       const linha = (tipo) => b.linhas.filter((l) => l.tipo === tipo);
       if (linha("resultado").length > 1) avisos.push(`${parametro} (${b.ponto}): mais de uma linha de resultado no mesmo bloco; confira no PDF`);
       if (!b.colunas?.length && b.linhas.length > 2) avisos.push(`${parametro} (${b.ponto}): não achei o cabeçalho das colunas; valores não lidos`);

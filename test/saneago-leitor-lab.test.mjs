@@ -55,7 +55,9 @@ test("nomes como o SISAGUA grava, grupo e unidade", () => {
   assert.equal(por["Alacloro"].grupo, "Agrotóxicos");
   assert.ok(por["Atrazina + S-Clorotriazinas (Deetil-Atrazina - Dea, Deisopropil-Atrazina - Dia e Diaminoclorotriazina -Dact)"]);
   assert.equal(por["Tetracloreto de Carbono"].resultado, 0.231);
-  assert.equal(por["Amônia (como N)"].grupo, "Parâmetros Organolépticos");
+  assert.equal(por["Amônia (como NH3)"].grupo, "Parâmetros Organolépticos");
+  assert.equal(L.nomeSisagua("Amônia (como NH3)"), "Amônia (como N)");
+  assert.equal(L.nomeSisagua("Arsênio"), "Arsênio");
   assert.equal(por["pH"].unidade, "");
   assert.equal(por["pH"].resultado, 6.96);
 });
@@ -167,7 +169,7 @@ test("lote real: nomes mapeados existem no SISAGUA e nada fica sem data", { skip
   const sem = JSON.parse(readFileSync(dados)).registros;
   const i = Object.fromEntries(sem.__c.map((k, j) => [k, j]));
   const nomes = new Set(sem.__v.map((v) => v[i.parametro]));
-  for (const [, p] of Object.entries(L.PARAMS)) assert.ok(nomes.has(p[0]), `${p[0]} não está no SISAGUA`);
+  for (const [, p] of Object.entries(L.PARAMS)) assert.ok(nomes.has(L.nomeSisagua(p[0])), `${p[0]} não está no SISAGUA`);
   let blocos = 0;
   for (const f of readdirSync(pasta).filter((x) => x.endsWith(".json"))) {
     const d = JSON.parse(readFileSync(path.join(pasta, f)));

@@ -57,7 +57,7 @@ const Lab = (() => {
       p.tipo = p.tipoEscolhido ? velho.tipo : salvo?.tipo || L.tipoDosBlocos(p.tiposLidos);
       // ponto só de rotina (cloro, turbidez na rede...): nada do controle semestral, nem aparece na tabela
       const { combos } = referencia();
-      if (combos.size && !p.blocos.some(({ b }) => b.registros.some((x) => combos.has(`${p.tipo}|${x.parametro}`)))) { pontos.delete(p.chave); continue; }
+      if (combos.size && !p.blocos.some(({ b }) => b.registros.some((x) => combos.has(`${p.tipo}|${L.nomeSisagua(x.parametro)}`)))) { pontos.delete(p.chave); continue; }
       p.salvo = salvo && cands.some((s) => s.codigo === salvo.forma) ? salvo : null; // vínculo com sistema que saiu do cadastro não vale
       if (velho && velho.fonte === "escolha") Object.assign(p, { forma: velho.forma, fonte: "escolha" });
       else if (p.salvo) Object.assign(p, { forma: p.salvo.forma, fonte: "salvo" });
@@ -77,9 +77,9 @@ const Lab = (() => {
     for (const { b, arquivo, ano, semestre } of p.blocos) {
       if (!ano || !b.data || !p.idPonto) continue;
       for (const x of b.registros) {
-        if (filtra && !combos.has(`${p.tipo}|${x.parametro}`)) continue;
+        if (filtra && !combos.has(`${p.tipo}|${L.nomeSisagua(x.parametro)}`)) continue;
         const o = { forma: p.forma, ano, semestre, data: b.data, ponto: p.tipo, grupo: x.grupo, parametro: x.parametro, unidade: x.unidade,
-          vmp: vmps[`${x.parametro}|${x.unidade}`] ?? null, resultado: x.resultado, ld: null, lq: null, eta: null };
+          vmp: vmps[`${L.nomeSisagua(x.parametro)}|${x.unidade}`] ?? null, resultado: x.resultado, ld: null, lq: null, eta: null };
         if (x.situacao) o.situacao = x.situacao;
         o.coluna = `ponto ${p.idPonto}`; // dois pontos do mesmo sistema no mesmo dia não se confundem
         o.origem = { tipo: "Laboratório", arquivo, protocolo: b.protocolo, ponto: p.chave }; // município|nº do ponto

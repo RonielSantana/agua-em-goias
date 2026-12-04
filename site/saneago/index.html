@@ -284,7 +284,7 @@
         <li>O tipo de ponto sai da descrição: água bruta ou captação, saída do tratamento, rede. Ponto com agrotóxicos e sem descrição clara conta como saída do tratamento. Dá para trocar na tabela.</li>
         <li>Os nomes dos parâmetros saem como o SISAGUA grava, e só entram as combinações de ponto e parâmetro que o SISAGUA usa no controle semestral. Cloro, cor aparente, coliformes, temperatura e outros parâmetros de rotina ficam de fora.</li>
         <li>"Não Detectado" vira resultado −1, como os resultados abaixo do limite no SISAGUA. "Não Realizado" e "Não Aplicável" não geram registro. Etilbenzeno, tolueno e xilenos vêm em mg/L e são convertidos para µg/L. O VMP é o mais recente do SISAGUA; a planilha não traz LD nem LQ.</li>
-        <li>Amônia (como NH3) entra como "Amônia (como N)", sem conversão, e sólidos totais entram como "Sólidos Dissolvidos totais", porque é assim que esses resultados aparecem no SISAGUA.</li>
+        <li>Amônia entra como "Amônia (como NH3)", como o laboratório mede, com o VMP de 1,2 mg/L da Portaria (no SISAGUA o mesmo parâmetro aparece como "Amônia (como N)"). Sólidos totais entram como "Sólidos Dissolvidos totais", como no SISAGUA.</li>
         <li>O vínculo de cada ponto fica no banco, só com o número do ponto do laboratório (sem a descrição), e vale nas próximas planilhas.</li>
       </ul>
     </div>

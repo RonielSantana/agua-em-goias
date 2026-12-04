@@ -144,6 +144,34 @@ test("marcador de seção fecha o bloco: rótulos sem data da coleta não entram
   assert.equal(cl?.ponto, "SISTEMA DE DISTRIBUIÇÃO"); assert.equal(cl?.resultado, 0.9);
 });
 
+// Formulário impresso pelo navegador: cabeçalho da impressão no alto (data/hora e nome do arquivo), seção logo abaixo,
+// rótulo do cabeçalho partido em duas linhas
+test("impressão do navegador: seção no alto da página, rótulo partido e nome com uma letra de diferença", () => {
+  const capaImp = pag([
+    it("04/12/2026, 11:33", 24, 22, 64), it("SISAGUA_SEMESTRAL_X_SAA_UTA TESTE_1º Semestre_2026_S520030000001", 161, 22, 366),
+    it("Município", 101, 99, 36), it("ALEXANIA", 155, 99, 43), it("Semestre/Ano", 356, 99, 53), it("1º Semestre/2026", 475, 99, 69),
+    it("Código do SAA", 356, 114, 57), it("Nome do SAA", 31, 119, 53), it("POVOADO TESTE", 155, 119, 100), it("S520030000001", 478, 119, 62), it("(Sisagua)", 356, 124, 36),
+    it("Data de preenchimento do", 356, 205, 99), it("Nome da ETA/UTA", 31, 209, 71), it("UTA TESTE", 155, 209, 60), it("04/12/2026", 499, 209, 42), it("relatório semestral", 356, 214, 69),
+  ]);
+  const c = L.cabecalho([capaImp]);
+  assert.equal(c.eta, "UTA TESTE");
+  assert.equal(c.sistema, "POVOADO TESTE");
+  assert.equal(c.forma, "S520030000001");
+  const saida = pag([
+    it("04/12/2026, 11:33", 24, 22, 64),
+    it("1.2 – MONITORAMENTO DA QUALIDADE DA ÁGUA NA SAÍDA DO TRATAMENTO", 31, 45, 300),
+    it("AGROTÓXICOS", 31, 61, 80),
+    it("DADOS", 171, 76, 30), it("TRIMESTRE 1", 289, 76, 52), it("TRIMESTRE 2", 457, 76, 52),
+    ...rotulos(89, "μg/L", 159),
+    it("Protioconazol +", 52, 117, 60), it("Protioconazol-Destio", 41, 126, 80), it("(VMP: 3 μg/L)", 57, 136, 50),
+    it("20/05/2026", 464, 89, 41), it("08/06/2026", 464, 103, 41),
+    it("☒", 434, 131, 9), it("< LD", 444, 131, 16), it("0,18", 472, 159, 16),
+  ]);
+  const r = L.analisa([capaImp, saida], { nomes: ["Protioconazol + ProticonazolDestio", "Arsênio"] });
+  assert.deepEqual(r.registros.map((x) => [x.ponto, x.grupo, x.parametro, x.data, x.resultado, x.situacao, x.ld, x.unidade, x.coluna]),
+    [["SAÍDA DO TRATAMENTO", "Agrotóxicos", "Protioconazol + ProticonazolDestio", "2026-05-20", -1, "< LD", 0.18, "µg/L", "TRIMESTRE 2"]]);
+});
+
 // Lote real (opcional): itens extraídos dos PDFs de teste com LeitorPDF.extraiItens, comparados com o SISAGUA.
 // Defina LEITOR_ITENS=<pasta com os .json> e tenha site/dados/saneago-semestral.json. Nada disso vai para o repositório.
 const pastaItens = process.env.LEITOR_ITENS, semestral = new URL("../site/dados/saneago-semestral.json", import.meta.url);
