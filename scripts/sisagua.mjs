@@ -124,6 +124,10 @@ export function resumir(ibge, bruto, cad) {
       ano: Number(r.ano_de_referencia), semestre: Number(r.semestre_de_referencia), data: r.data_da_coleta, forma: r.codigo_forma_de_abastecimento,
       ponto: limpa(r.ponto_de_monitoramento).toUpperCase(), grupo: limpa(r.grupo_de_parametros).replace(/\s*-\s*\d+\s*[º°o]\s*(tri|bi)mestre\s*$/i, ""),
       parametro: limpa(r.parametro), unidade: limpa(r.unidade), vmp: num(r.vmp), resultado: num(r.resultado),
+      // colunas usadas pela área Saneago (site/saneago); o painel lê por nome e ignora estas
+      inst: limpa(r.sigla_da_instituicao || r.nome_da_instituicao), escritorio: limpa(r.nome_do_escritorio_regional_local),
+      eta: limpa(r.nome_da_eta_uta), ld: num(r.ld), lq: num(r.lq), coleta: limpa(r.tipo_de_captacao),
+      manancial: limpa(r.nome_do_manancial_superficial || r.nome_do_ponto_de_captacao_subterranea),
     }))),
     captacao: empacota(cap.map((r) => ({
       ano: Number(r.ano_de_referencia), forma: r.codigo_forma_de_abastecimento, tipo: r.tipo_de_captacao,

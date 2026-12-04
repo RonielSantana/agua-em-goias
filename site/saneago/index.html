@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semestral Saneago · Água em Goiás</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0">
+<link rel="stylesheet" href="saneago.css">
+<script src="motor.js"></script>
+</head>
+<body class="bloqueado">
+
+<!-- Tela de senha: a mesma do painel (a chave guardada vale para as duas páginas). -->
+<div id="acesso" class="acesso" hidden>
+  <form id="acesso-form" class="acesso-caixa">
+    <div class="logo"><span class="ms">water_drop</span></div>
+    <h1>Semestral Saneago</h1>
+    <p>Digite a senha do site Água em Goiás.</p>
+    <input id="acesso-senha" type="password" autocomplete="current-password" placeholder="Senha" required>
+    <label class="caixa"><input id="acesso-lembrar" type="checkbox"> Lembrar neste computador</label>
+    <p id="acesso-erro" class="erro" hidden>Senha incorreta.</p>
+    <button id="acesso-entrar" class="btn primario" type="submit">Entrar</button>
+  </form>
+</div>
+
+<header class="appbar">
+  <div class="appbar-in">
+    <div class="marca">
+      <div class="logo"><span class="ms">water_drop</span></div>
+      <div><b>Semestral Saneago</b><small id="sub-marca">Controle semestral dos sistemas da Saneago · SISAGUA</small></div>
+    </div>
+    <nav class="abas" role="tablist">
+      <button class="aba ativa" role="tab" data-aba="lacunas"><span class="ms">grid_on</span>Lacunas</button>
+      <button class="aba" role="tab" data-aba="pdf" disabled title="Fase 2: aguardando PDFs de exemplo"><span class="ms">picture_as_pdf</span>Completar por PDF</button>
+      <button class="aba" role="tab" data-aba="bi" disabled title="Fase 3"><span class="ms">monitoring</span>BI</button>
+      <button class="aba" role="tab" data-aba="relatorio" disabled title="Fase 4"><span class="ms">description</span>Relatório</button>
+      <button class="aba" role="tab" data-aba="banco"><span class="ms">database</span>Banco de dados</button>
+    </nav>
+    <div class="acoes">
+      <a class="icone-btn" href="../" title="Painel Água em Goiás"><span class="ms">home</span></a>
+      <button class="icone-btn" id="b-tema" title="Tema claro/escuro"><span class="ms">dark_mode</span></button>
+      <button class="icone-btn" id="b-sair" title="Sair (esquece a senha neste navegador)" hidden><span class="ms">logout</span></button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div id="carregando" class="aviso"><span class="ms gira">progress_activity</span> Carregando os dados da Saneago…</div>
+  <div id="falha" class="aviso ruim" hidden></div>
+
+  <!-- ===== Lacunas ===== -->
+  <section data-painel="lacunas" hidden>
+    <div class="barra">
+      <div class="seg" id="f-janela" role="radiogroup" aria-label="Período">
+        <button data-v="10" class="ativo">10 anos</button><button data-v="5">5 anos</button><button data-v="tudo">Desde 2014</button>
+      </div>
+      <label class="campo">Agrupar por
+        <select id="f-agrupar"><option value="municipio">Município</option><option value="escritorio">Escritório regional (SISAGUA)</option><option value="nenhum">Sem agrupamento</option></select>
+      </label>
+      <label class="campo">Mostrar
+        <select id="f-mostrar"><option value="todos">Todos os sistemas</option><option value="falta">Só com semestre faltante ou incompleto</option><option value="semdado">Só sem nenhum semestral no período</option></select>
+      </label>
+      <label class="campo">Tipo
+        <select id="f-tipo"><option value="">SAA e SAC</option><option value="SAA">SAA</option><option value="SAC">SAC</option></select>
+      </label>
+      <label class="campo busca">Buscar
+        <input id="f-busca" type="search" placeholder="Sistema, código ou município">
+      </label>
+      <button class="btn" id="b-csv"><span class="ms">download</span>Faltantes (CSV)</button>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="cartao">
+      <div class="cartao-cab"><div><h2>Situação dos semestrais em cada semestre</h2>
+        <p class="sub" id="sub-grafico"></p></div>
+        <div class="legenda" id="legenda"></div></div>
+      <div id="grafico" class="grafico"></div>
+    </div>
+
+    <div class="cartao">
+      <div class="cartao-cab"><div><h2>Sistemas × semestres</h2>
+        <p class="sub">Cada quadrado é um semestre. Clique para ver os grupos de parâmetros que existem e os que faltam. As porcentagens contam os semestres completos sobre os exigíveis.</p></div></div>
+      <div class="grade-rolagem"><table class="grade" id="grade"></table></div>
+      <p class="rodape" id="rodape-grade"></p>
+    </div>
+
+    <div class="cartao nota">
+      <h2>Como ler</h2>
+      <ul>
+        <li><b>Exigível</b>: semestre já terminado em que o sistema (SAA ou SAC) está no cadastro da Saneago no SISAGUA. Para anos depois do último cadastro publicado, vale o sistema que está ativo nesse último cadastro.</li>
+        <li><b>Completo</b>: o semestre tem os grupos <span id="txt-grupos"></span>. <b>Incompleto</b>: tem registro, mas falta algum desses grupos. <b>Ausente</b>: nenhum registro. Radioatividade e "Outros" aparecem no detalhe, mas não definem a situação.</li>
+        <li>Os registros vindos de PDF (aba Banco de dados) completam os semestres que não estão no SISAGUA e aparecem com borda. Se o semestre passar a existir no SISAGUA, vale o SISAGUA.</li>
+        <li>Fonte: dados abertos do SISAGUA (Ministério da Saúde), baixados toda semana. Ausência no dado aberto pode ser falta de envio ao SISAGUA ou atraso na publicação.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ===== Banco de dados ===== -->
+  <section data-painel="banco" hidden>
+    <div class="cartao">
+      <div class="cartao-cab"><div><h2>Banco de dados do complemento</h2>
+        <p class="sub">Os dados tirados dos PDFs ficam só neste navegador. Exporte o arquivo .json para guardar e, da próxima vez, importe o arquivo em vez de carregar os PDFs de novo.</p></div></div>
+      <div class="kpis" id="banco-kpis"></div>
+      <div class="barra">
+        <label class="btn primario"><span class="ms">upload_file</span>Importar banco (.json)<input id="b-importar" type="file" accept=".json,application/json" hidden></label>
+        <button class="btn" id="b-exportar"><span class="ms">download</span>Exportar banco (.json)</button>
+        <button class="btn perigo" id="b-limpar"><span class="ms">delete</span>Limpar deste navegador</button>
+      </div>
+      <p id="banco-msg" class="msg" hidden></p>
+    </div>
+    <div class="cartao">
+      <div class="cartao-cab"><div><h2>Semestres complementados</h2><p class="sub">Por sistema e semestre, com a origem dos registros.</p></div></div>
+      <div class="grade-rolagem"><table class="tabela" id="banco-tabela"></table></div>
+    </div>
+    <div class="cartao">
+      <div class="cartao-cab"><div><h2>Histórico</h2></div></div>
+      <ul id="banco-historico" class="historico"></ul>
+    </div>
+  </section>
+</main>
+
+<!-- detalhe de uma célula -->
+<dialog id="detalhe" class="detalhe">
+  <form method="dialog"><button class="icone-btn fecha" title="Fechar"><span class="ms">close</span></button></form>
+  <div id="detalhe-corpo"></div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

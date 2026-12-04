@@ -66,6 +66,12 @@ jobs:
           SITE_ANTERIOR: https://ronielsantana.github.io/agua-em-goias/
           SENHA_SITE: ${{ secrets.SENHA_SITE }}
 
+      # Recorte da Saneago para a área site/saneago (semestral, sistemas e vigilância).
+      - name: Recorte da Saneago
+        run: node scripts/saneago.mjs
+        env:
+          SENHA_SITE: ${{ secrets.SENHA_SITE }}
+
       # Cifra os dados com a senha (segredo SENHA_SITE). Sem o segredo, para aqui e não publica nada aberto.
       - name: Cifrar os dados com a senha do site
         run: node scripts/criptografar.mjs

@@ -43,6 +43,26 @@ node scripts/servir.mjs                     # abre em http://localhost:5190
 - Valores muito acima do VMP podem ser erro de unidade no envio ao SISAGUA; confira com o laudo.
 - O GitHub suspende agendamentos de repositórios sem atividade por 60 dias; a atualização mensal do cadastro gera um commit e evita isso.
 
+## Área Semestral Saneago (`site/saneago/`)
+
+Página separada do painel, com a mesma senha, para o controle semestral dos sistemas da Saneago
+(desenho em `docs/saneago-semestral/desenho.md`).
+
+- **Lacunas**: grade sistema × semestre (completo, incompleto, ausente, não exigível) com janelas de 5 e 10 anos
+  e desde 2014, agrupada por município ou escritório regional; exporta os faltantes em CSV.
+- **Banco de dados**: os registros que completam os semestres faltantes ficam só no navegador; *Exportar banco*
+  gera um `.json` que se importa da próxima vez. Semestre que passa a existir no SISAGUA deixa de usar o complemento.
+- Próximas fases: leitura dos PDFs do formulário semestral, BI com mapas e relatório configurável.
+
+| Arquivo | Para quê |
+|---|---|
+| `scripts/saneago.mjs` | junta os municípios e grava `saneago-sistemas`, `saneago-semestral` e `saneago-vigilancia` em `site/dados/` |
+| `site/saneago/motor.js` | regras (semestre exigível, situação, cobertura, banco), testadas com `node --test test/` |
+| `site/saneago/app.js` | a página |
+
+Rodar no computador: `node scripts/atualizar.mjs` (ou alguns municípios), `node scripts/saneago.mjs` e
+`node scripts/servir.mjs`; abrir http://localhost:5190/saneago/.
+
 ## Acesso por senha
 
 O site pede uma senha. Os dados publicados (`dados/*.bin`) são cifrados com AES-256-GCM usando uma chave

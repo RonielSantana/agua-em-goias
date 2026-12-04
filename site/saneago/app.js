@@ -1,0 +1,364 @@
+// Área Saneago: lacunas do controle semestral e banco de complemento.
+// Dados: ../dados/saneago-*.bin (cifrados com a senha do site) ou ../dados/saneago-*.json (rodando no PC).
+"use strict";
+const M = window.Motor;
+const BASE = "../dados/";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => (n == null || isNaN(n) ? "—" : Number(n).toLocaleString("pt-BR"));
+const pct = (x, d = 0) => (x == null || isNaN(x) ? "—" : (x * 100).toLocaleString("pt-BR", { maximumFractionDigits: d, minimumFractionDigits: d }) + "%");
+const semAcento = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const guarda = {
+  ler(k, p = null) { try { const v = localStorage.getItem("sisagua-" + k); return v == null ? p : JSON.parse(v); } catch { return p; } },
+  por(k, v) { try { localStorage.setItem("sisagua-" + k, JSON.stringify(v)); } catch {} },
+};
+
+// ---------------- senha (mesmo esquema do painel; ver scripts/cofre.mjs) ----------------
+const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const b64e = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const Cofre = {
+  chave: null, params: null, protegido: false,
+  async inicia() {
+    const r = await fetch(BASE + "chave.json", { cache: "no-cache" }).catch(() => null);
+    this.protegido = !!(r && r.ok);
+    if (this.protegido) this.params = await r.json();
+    return this.protegido;
+  },
+  async abre(bytes) {
+    const claro = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, this.chave, bytes.slice(12));
+    return JSON.parse(await new Response(new Blob([claro]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+  },
+  async confere() { try { return (await this.abre(b64d(this.params.verificador))) === "SISAGUA-OK"; } catch { return false; } },
+  async guardada() {
+    let b = null;
+    try { b = sessionStorage.getItem("sisagua-chave") || localStorage.getItem("sisagua-chave"); } catch {}
+    if (!b) return false;
+    this.chave = await crypto.subtle.importKey("raw", b64d(b), "AES-GCM", false, ["decrypt"]);
+    if (await this.confere()) return true;
+    this.esquece(); return false;
+  },
+  async entra(senha, lembrar) {
+    const p = this.params;
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(senha), "PBKDF2", false, ["deriveKey"]);
+    this.chave = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64d(p.sal), iterations: p.iteracoes, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, true, ["decrypt"]);
+    if (!(await this.confere())) { this.chave = null; return false; }
+    try { (lembrar ? localStorage : sessionStorage).setItem("sisagua-chave", b64e(await crypto.subtle.exportKey("raw", this.chave))); } catch {}
+    return true;
+  },
+  esquece() { this.chave = null; try { sessionStorage.removeItem("sisagua-chave"); localStorage.removeItem("sisagua-chave"); } catch {} },
+  async busca(nome) {
+    if (!this.protegido) {
+      const r = await fetch(`${BASE}${nome}.json`, { cache: "no-cache" });
+      if (!r.ok) throw new Error(`${nome}: HTTP ${r.status}`);
+      return r.json();
+    }
+    const r = await fetch(`${BASE}${nome}.bin`, { cache: "no-cache" });
+    if (!r.ok) throw new Error(r.status === 404 ? `${nome} ainda não foi publicado (rode o workflow)` : `${nome}: HTTP ${r.status}`);
+    return this.abre(new Uint8Array(await r.arrayBuffer()));
+  },
+};
+function pedeSenha() {
+  $("acesso").hidden = false;
+  setTimeout(() => $("acesso-senha").focus(), 50);
+  return new Promise((pronto) => {
+    $("acesso-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const b = $("acesso-entrar");
+      b.disabled = true; $("acesso-erro").hidden = true; b.textContent = "Conferindo…";
+      let ok = false;
+      try { ok = await Cofre.entra($("acesso-senha").value, $("acesso-lembrar").checked); } catch {}
+      b.disabled = false; b.textContent = "Entrar";
+      if (!ok) { $("acesso-erro").hidden = false; $("acesso-senha").select(); return; }
+      $("acesso-senha").value = ""; $("acesso").hidden = true;
+      pronto();
+    };
+  });
+}
+
+// ---------------- banco de complemento no navegador (IndexedDB) ----------------
+const Local = {
+  db: null,
+  async abre() {
+    if (this.db) return this.db;
+    this.db = await new Promise((ok, erro) => {
+      const r = indexedDB.open("saneago-semestral", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("banco");
+      r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
+    });
+    return this.db;
+  },
+  async ler() {
+    const db = await this.abre();
+    return new Promise((ok, erro) => { const r = db.transaction("banco").objectStore("banco").get("atual"); r.onsuccess = () => ok(r.result || null); r.onerror = () => erro(r.error); });
+  },
+  async grava(banco) {
+    const db = await this.abre();
+    return new Promise((ok, erro) => { const t = db.transaction("banco", "readwrite"); t.objectStore("banco").put(banco, "atual"); t.oncomplete = () => ok(); t.onerror = () => erro(t.error); });
+  },
+};
+
+// ---------------- estado ----------------
+const E = {
+  hoje: new Date(), ultimo: null, sistemas: [], municipios: new Map(), ultimoAnoCadastro: 0, atualizado: null,
+  presSisagua: new Map(), banco: M.novoBanco(), comp: { valem: [], jaNoSisagua: [] }, pres: new Map(), presComp: new Map(),
+  janela: guarda.ler("saneago-janela", "10"), agrupar: "municipio", mostrar: "todos", tipo: "", busca: "",
+  fechados: new Set(), linhas: [],
+};
+
+function semestresDaJanela() {
+  if (E.janela === "5") return M.janela(E.ultimo, 10);
+  if (E.janela === "tudo") return M.desde(2014, E.ultimo);
+  return M.janela(E.ultimo, 20);
+}
+const nomeMun = (ibge) => E.municipios.get(ibge) || ibge;
+const escritorio = (s) => s.escritorios[0] || "(sem escritório no SISAGUA)";
+
+function recalculaBanco() {
+  E.comp = M.separaComplemento(E.banco, E.presSisagua);
+  E.presComp = M.presenca(E.comp.valem, "PDF");
+  E.pres = M.juntaPresenca(E.presSisagua, E.presComp);
+}
+
+// Linhas da grade (sistemas visíveis com sua cobertura) a partir dos filtros.
+function calcula() {
+  const sems = semestresDaJanela(), s5 = M.janela(E.ultimo, 10), s10 = M.janela(E.ultimo, 20);
+  const termo = semAcento(E.busca);
+  const linhas = [];
+  for (const s of E.sistemas) {
+    if (E.tipo && s.tipo !== E.tipo) continue;
+    const cel = sems.map((x) => ({ x, ...M.situacao(s, x, E.pres, E.ultimoAnoCadastro) }));
+    if (!cel.some((c) => c.exigivel || c.p)) continue; // fora do período inteiro
+    const cob = M.cobertura(s, sems, E.pres, E.ultimoAnoCadastro);
+    if (E.mostrar === "falta" && !(cob.ausente || cob.incompleto)) continue;
+    if (E.mostrar === "semdado" && cob.comDado) continue;
+    const mun = nomeMun(s.ibge);
+    if (termo && !semAcento(`${s.nome} ${s.codigo} ${mun} ${s.etas.join(" ")}`).includes(termo)) continue;
+    linhas.push({ s, mun, cel, cob, c5: M.cobertura(s, s5, E.pres, E.ultimoAnoCadastro), c10: M.cobertura(s, s10, E.pres, E.ultimoAnoCadastro), anos: M.anosComDado(s.codigo, E.pres) });
+  }
+  const chave = (l) => (E.agrupar === "escritorio" ? escritorio(l.s) : E.agrupar === "municipio" ? l.mun : "");
+  linhas.sort((a, b) => chave(a).localeCompare(chave(b), "pt-BR") || a.mun.localeCompare(b.mun, "pt-BR") || a.s.codigo.localeCompare(b.s.codigo));
+  E.linhas = linhas; E.sems = sems; E.chaveGrupo = chave;
+}
+
+// ---------------- desenho: lacunas ----------------
+function desenhaLacunas() {
+  calcula();
+  const { linhas, sems } = E;
+  const t = M.soma(linhas.map((l) => l.cob));
+  const semNada = linhas.filter((l) => !l.cob.comDado && l.cob.exigiveis).length;
+  const periodo = `${sems[0].chave} a ${sems.at(-1).chave}`;
+  $("kpis").innerHTML = [
+    ["Sistemas no período", fmt(linhas.length), `${new Set(linhas.map((l) => l.s.ibge)).size} municípios`],
+    ["Semestres exigíveis", fmt(t.exigiveis), periodo],
+    ["Completos", pct(t.pct, 1), `${fmt(t.completo)} semestres`, "completo"],
+    ["Incompletos", pct(t.exigiveis ? t.incompleto / t.exigiveis : null, 1), `${fmt(t.incompleto)} semestres`, "incompleto"],
+    ["Ausentes", pct(t.exigiveis ? t.ausente / t.exigiveis : null, 1), `${fmt(t.ausente)} semestres`, "ausente"],
+    ["Sem nenhum semestral", fmt(semNada), "sistemas, no período"],
+  ].map(([a, b, c, k]) => `<div class="kpi ${k || ""}"><small>${a}</small><b>${b}</b><span>${c}</span></div>`).join("");
+  desenhaGrafico();
+  desenhaGrade();
+}
+
+function desenhaGrafico() {
+  const { linhas, sems } = E;
+  const cont = sems.map((x, i) => {
+    const c = { completo: 0, incompleto: 0, ausente: 0 };
+    for (const l of linhas) { const r = l.cel[i]; if (r.exigivel) c[r.situacao]++; }
+    c.total = c.completo + c.incompleto + c.ausente;
+    return c;
+  });
+  $("sub-grafico").textContent = `Sistemas exigíveis em cada semestre, pela situação. Último semestre exigível em ${E.hoje.toLocaleDateString("pt-BR")}: ${E.ultimo.chave}.`;
+  $("legenda").innerHTML = ["completo", "incompleto", "ausente"].map((k) => `<span><i style="background:var(--s-${k})"></i>${M.SITUACOES[k]}</span>`).join("") + `<span><i style="background:var(--s-nao);box-shadow:inset 0 0 0 2px var(--s-pdf)"></i>Com dado de PDF</span>`;
+  const W = 1000, H = 220, m = { t: 10, r: 10, b: 34, l: 40 };
+  const max = Math.max(1, ...cont.map((c) => c.total));
+  const bw = (W - m.l - m.r) / sems.length;
+  const y = (v) => H - m.b - (v / max) * (H - m.t - m.b);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Situação dos semestrais por semestre">`;
+  for (let k = 0; k <= 4; k++) { const v = Math.round((max * k) / 4); svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--outline-2)"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`; }
+  cont.forEach((c, i) => {
+    let base = 0;
+    const x = m.l + i * bw + bw * 0.15, w = bw * 0.7;
+    for (const k of ["completo", "incompleto", "ausente"]) {
+      if (!c[k]) continue;
+      svg += `<rect x="${x}" y="${y(base + c[k])}" width="${w}" height="${y(base) - y(base + c[k])}" fill="var(--s-${k})"><title>${sems[i].chave} · ${M.SITUACOES[k]}: ${c[k]} de ${c.total} (${pct(c[k] / c.total)})</title></rect>`;
+      base += c[k];
+    }
+    svg += `<text x="${x + w / 2}" y="${H - m.b + 14}" text-anchor="middle">${sems[i].chave}</text>`;
+    if (c.total) svg += `<text x="${x + w / 2}" y="${H - m.b + 27}" text-anchor="middle" style="fill:var(--s-completo)">${pct(c.completo / c.total)}</text>`;
+  });
+  $("grafico").innerHTML = svg + "</svg>";
+}
+
+function barra(c) {
+  return c.exigiveis ? `<span class="barra-pct"><i style="width:${(c.pct * 100).toFixed(0)}%"></i></span>${pct(c.pct)}` : "—";
+}
+function desenhaGrade() {
+  const { linhas, sems } = E;
+  const cab = `<thead><tr><th class="fixa">Sistema</th><th>Tipo</th><th>População</th><th>Anos com semestral</th><th>5 anos</th><th>10 anos</th>${sems.map((x) => `<th class="sem">${x.chave}</th>`).join("")}</tr></thead>`;
+  const partes = [];
+  let grupoAtual = null, idx = 0;
+  const grupos = new Map();
+  for (const l of linhas) { const g = E.chaveGrupo(l); if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(l); }
+  for (const [g, ls] of grupos) {
+    if (E.agrupar !== "nenhum") {
+      const cg = M.soma(ls.map((l) => l.cob)), c5 = M.soma(ls.map((l) => l.c5)), c10 = M.soma(ls.map((l) => l.c10));
+      const fechado = E.fechados.has(g);
+      partes.push(`<tr class="grupo" data-grupo="${esc(g)}"><td class="fixa"><span class="ms">${fechado ? "chevron_right" : "expand_more"}</span> ${esc(g)} <span class="cod">${ls.length} sistema(s) · ${fmt(cg.completo)} de ${fmt(cg.exigiveis)} semestres completos</span></td><td></td><td class="num">${fmt(ls.reduce((a, l) => a + (l.s.anos[E.ultimoAnoCadastro] || 0), 0))}</td><td></td><td>${barra(c5)}</td><td>${barra(c10)}</td>${sems.map((x, i) => {
+        let ex = 0, ok = 0; for (const l of ls) { const r = l.cel[i]; if (r.exigivel) { ex++; if (r.situacao === "completo") ok++; } }
+        return `<td class="c" title="${esc(g)} · ${x.chave}: ${ok} de ${ex} completos">${ex ? Math.round((ok / ex) * 100) : ""}</td>`;
+      }).join("")}</tr>`);
+      if (fechado) { idx += ls.length; continue; }
+    }
+    for (const l of ls) {
+      const { s } = l;
+      partes.push(`<tr><td class="fixa" title="${esc(s.nome)}">${esc(s.nome)}<span class="cod">${s.codigo} · ${esc(l.mun)}${s.etas.length ? " · ETA " + esc(s.etas.slice(0, 2).join(", ")) : ""}</span></td><td>${s.tipo}</td><td class="num">${fmt(s.anos[E.ultimoAnoCadastro] ?? null)}</td><td class="anos">${l.anos.length ? l.anos.join(" ") : "nenhum"}</td><td>${barra(l.c5)}</td><td>${barra(l.c10)}</td>${l.cel.map((c, i) => {
+        const pdf = c.p && c.p.origens.has("PDF");
+        const cls = `q ${c.situacao}${pdf ? " pdf" : ""}${c.p && !c.exigivel ? " fora" : ""}`;
+        return `<td class="c"><button class="${cls}" data-l="${idx}" data-i="${i}" title="${c.x.chave} · ${M.SITUACOES[c.situacao]}${c.faltam.length && c.situacao === "incompleto" ? " · faltam " + c.faltam.length + " grupo(s)" : ""}"></button></td>`;
+      }).join("")}</tr>`);
+      idx++;
+    }
+  }
+  $("grade").innerHTML = cab + `<tbody>${partes.join("") || `<tr><td class="fixa" colspan="${6 + sems.length}">Nenhum sistema com esses filtros.</td></tr>`}</tbody>`;
+  $("rodape-grade").textContent = `${fmt(linhas.length)} sistemas · dados do SISAGUA de ${E.atualizado ? new Date(E.atualizado).toLocaleDateString("pt-BR") : "—"} · ${fmt(E.comp.valem.length)} registros de PDF valendo`;
+}
+
+function abreDetalhe(l, i) {
+  const c = l.cel[i], s = l.s;
+  const grupos = M.GRUPOS.map((g) => {
+    const tem = c.p && c.p.grupos.has(g), esperado = M.GRUPOS_ESPERADOS.includes(g);
+    return `<li class="${tem ? "tem" : esperado ? "falta" : ""}">${tem ? "✓" : esperado ? "✗" : "–"} ${esc(g)}${esperado ? "" : " (não define a situação)"}</li>`;
+  }).join("");
+  $("detalhe-corpo").innerHTML = `
+    <h3>${esc(s.nome)}</h3>
+    <p class="sub">${s.codigo} · ${s.tipo} · ${esc(l.mun)}${s.escritorios.length ? " · " + esc(s.escritorios.join(", ")) : ""}</p>
+    <p><b>${c.x.chave}</b> &nbsp;<span class="etiqueta ${c.situacao}">${M.SITUACOES[c.situacao]}</span>${c.p && !c.exigivel ? " · semestre não exigível (sistema fora do cadastro da Saneago nesse ano)" : ""}</p>
+    ${c.p ? `<p>${fmt(c.p.registros)} registro(s) · origem: ${[...c.p.origens].join(" e ")} · pontos: ${esc([...c.p.pontos].join(", ") || "—")}</p>` : `<p>Nenhum registro deste semestre no SISAGUA nem no banco de complemento.</p>`}
+    <p><b>Grupos de parâmetros</b></p><ul>${grupos}</ul>
+    <p class="sub">Anos com semestral: ${l.anos.join(", ") || "nenhum"}. Cobertura: 5 anos ${pct(l.c5.pct)}, 10 anos ${pct(l.c10.pct)}.</p>`;
+  $("detalhe").showModal();
+}
+
+function exportaFaltantes() {
+  const linhasCsv = [["Município", "Código IBGE", "Código do sistema", "Sistema", "Tipo", "Escritório regional (SISAGUA)", "Ano", "Semestre", "Situação", "Grupos faltantes"]];
+  for (const l of E.linhas) for (const c of l.cel) {
+    if (!c.exigivel || c.situacao === "completo") continue;
+    linhasCsv.push([l.mun, l.s.ibge, l.s.codigo, l.s.nome, l.s.tipo, l.s.escritorios.join(", "), c.x.ano, c.x.s, M.SITUACOES[c.situacao], c.faltam.join(", ")]);
+  }
+  baixa(new Blob([M.csv(linhasCsv)], { type: "text/csv;charset=utf-8" }), `semestrais-faltantes-saneago-${E.sems[0].chave.replace("/", "s")}-a-${E.ultimo.chave.replace("/", "s")}.csv`);
+}
+function baixa(blob, nome) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// ---------------- desenho: banco ----------------
+function msgBanco(texto, tipo = "") { const m = $("banco-msg"); m.hidden = !texto; m.className = "msg " + tipo; m.textContent = texto; }
+function desenhaBanco() {
+  const b = E.banco, { valem, jaNoSisagua } = E.comp;
+  const porSem = new Map();
+  for (const [lista, status] of [[valem, "vale"], [jaNoSisagua, "já no SISAGUA"]]) for (const r of lista) {
+    const k = `${r.forma}|${r.ano}/${r.semestre}`;
+    const a = porSem.get(k) || { forma: r.forma, sem: `${r.ano}/${r.semestre}`, n: 0, grupos: new Set(), arquivos: new Set(), status };
+    a.n++; if (r.grupo) a.grupos.add(r.grupo); if (r.origem?.arquivo) a.arquivos.add(r.origem.arquivo);
+    porSem.set(k, a);
+  }
+  const sist = new Map(E.sistemas.map((s) => [s.codigo, s]));
+  $("banco-kpis").innerHTML = [
+    ["Registros no banco", fmt(b.registros.length)],
+    ["Semestres complementados", fmt([...porSem.values()].filter((a) => a.status === "vale").length)],
+    ["Já no SISAGUA (não contam)", fmt([...porSem.values()].filter((a) => a.status !== "vale").length)],
+    ["Última alteração", b.registros.length ? new Date(b.atualizado).toLocaleString("pt-BR") : "—"],
+  ].map(([a, v]) => `<div class="kpi"><small>${a}</small><b>${v}</b></div>`).join("");
+  const linhas = [...porSem.values()].sort((a, b) => a.forma.localeCompare(b.forma) || a.sem.localeCompare(b.sem));
+  $("banco-tabela").innerHTML = `<thead><tr><th>Município</th><th>Sistema</th><th>Semestre</th><th>Registros</th><th>Grupos</th><th>Arquivos de origem</th><th>Situação</th></tr></thead><tbody>${
+    linhas.map((a) => { const s = sist.get(a.forma); return `<tr><td>${esc(s ? nomeMun(s.ibge) : "")}</td><td>${esc(s?.nome || "")} <span class="cod">${a.forma}</span></td><td>${a.sem}</td><td>${fmt(a.n)}</td><td>${esc([...a.grupos].join(", "))}</td><td>${esc([...a.arquivos].join(", "))}</td><td>${a.status}</td></tr>`; }).join("")
+    || `<tr><td colspan="7">O banco está vazio. Importe um arquivo .json salvo antes ou, na fase 2, complete pelos PDFs.</td></tr>`}</tbody>`;
+  $("banco-historico").innerHTML = b.historico.slice(-20).reverse().map((h) => `<li>${new Date(h.quando).toLocaleString("pt-BR")}: ${esc(h.o)} (${fmt(h.registros)} registros novos)</li>`).join("") || "<li>Nada ainda.</li>";
+}
+async function importaBanco(arquivo) {
+  let obj;
+  try { obj = JSON.parse(await arquivo.text()); } catch { return msgBanco(`${arquivo.name} não é um JSON válido.`, "ruim"); }
+  const v = M.validaBanco(obj);
+  if (!v.ok) return msgBanco(`${arquivo.name}: ${v.erros.join("; ")}.`, "ruim");
+  const antes = E.banco.registros.length;
+  E.banco = M.mesclaBancos(E.banco, v.banco, `importado ${arquivo.name}`);
+  await Local.grava(E.banco);
+  recalculaBanco(); desenhaBanco();
+  msgBanco(`${arquivo.name}: ${fmt(E.banco.registros.length - antes)} registros novos (de ${fmt(v.banco.registros.length)} no arquivo)${v.erros.length ? `; ${v.erros.length} ignorado(s): ${v.erros.slice(0, 3).join("; ")}` : ""}.`, v.erros.length ? "" : "bom");
+}
+function exportaBanco() {
+  const b = { ...E.banco, exportado: new Date().toISOString() };
+  baixa(new Blob([JSON.stringify(b, null, 1)], { type: "application/json" }), `banco-semestral-saneago-${new Date().toISOString().slice(0, 10)}.json`);
+  msgBanco(`Arquivo gerado com ${fmt(b.registros.length)} registros. Guarde-o: da próxima vez, use "Importar banco".`, "bom");
+}
+
+// ---------------- navegação e eventos ----------------
+function mostraAba(aba) {
+  document.querySelectorAll(".aba").forEach((b) => b.classList.toggle("ativa", b.dataset.aba === aba));
+  document.querySelectorAll("[data-painel]").forEach((p) => (p.hidden = p.dataset.painel !== aba));
+  if (aba === "lacunas") desenhaLacunas();
+  if (aba === "banco") desenhaBanco();
+  history.replaceState(null, "", "#" + aba);
+}
+function eventos() {
+  document.querySelectorAll(".aba").forEach((b) => b.addEventListener("click", () => !b.disabled && mostraAba(b.dataset.aba)));
+  $("f-janela").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    E.janela = b.dataset.v; guarda.por("saneago-janela", E.janela);
+    $("f-janela").querySelectorAll("button").forEach((x) => x.classList.toggle("ativo", x === b));
+    desenhaLacunas();
+  });
+  $("f-agrupar").onchange = (e) => { E.agrupar = e.target.value; E.fechados.clear(); desenhaLacunas(); };
+  $("f-mostrar").onchange = (e) => { E.mostrar = e.target.value; desenhaLacunas(); };
+  $("f-tipo").onchange = (e) => { E.tipo = e.target.value; desenhaLacunas(); };
+  let t; $("f-busca").oninput = (e) => { clearTimeout(t); t = setTimeout(() => { E.busca = e.target.value; desenhaLacunas(); }, 200); };
+  $("b-csv").onclick = exportaFaltantes;
+  $("grade").addEventListener("click", (e) => {
+    const g = e.target.closest("tr.grupo");
+    if (g) { const k = g.dataset.grupo; E.fechados.has(k) ? E.fechados.delete(k) : E.fechados.add(k); desenhaGrade(); return; }
+    const q = e.target.closest("button.q");
+    if (q && !q.classList.contains("nao")) abreDetalhe(E.linhas[+q.dataset.l], +q.dataset.i);
+  });
+  $("b-importar").onchange = async (e) => { for (const f of e.target.files) await importaBanco(f); e.target.value = ""; };
+  $("b-exportar").onclick = exportaBanco;
+  $("b-limpar").onclick = async () => {
+    if (!E.banco.registros.length) return msgBanco("O banco já está vazio.");
+    if (!confirm(`Apagar os ${E.banco.registros.length} registros do banco deste navegador? Exporte antes se quiser guardar.`)) return;
+    E.banco = M.novoBanco(); await Local.grava(E.banco); recalculaBanco(); desenhaBanco(); msgBanco("Banco deste navegador limpo.");
+  };
+  $("b-tema").onclick = () => { const escuro = document.documentElement.dataset.tema !== "escuro"; document.documentElement.dataset.tema = escuro ? "escuro" : ""; guarda.por("tema", escuro ? "escuro" : "claro"); };
+  $("b-sair").onclick = () => { Cofre.esquece(); location.reload(); };
+}
+
+(async () => {
+  if (guarda.ler("tema") === "escuro") document.documentElement.dataset.tema = "escuro";
+  eventos();
+  $("f-janela").querySelectorAll("button").forEach((x) => x.classList.toggle("ativo", x.dataset.v === E.janela));
+  $("txt-grupos").textContent = M.GRUPOS_ESPERADOS.join(", ");
+  try {
+    if (await Cofre.inicia()) {
+      $("b-sair").hidden = false;
+      if (!(await Cofre.guardada())) await pedeSenha();
+    }
+    document.body.classList.remove("bloqueado");
+    const [cad, sem, banco] = await Promise.all([Cofre.busca("saneago-sistemas"), Cofre.busca("saneago-semestral"), Local.ler().catch(() => null)]);
+    E.sistemas = cad.sistemas; E.ultimoAnoCadastro = cad.ultimoAnoCadastro; E.atualizado = sem.atualizado || cad.atualizado;
+    E.municipios = new Map(cad.municipios.map((m) => [m.ibge, m.nome]));
+    E.ultimo = M.ultimoFechado(E.hoje);
+    E.presSisagua = M.presencaDePacote(sem.registros);
+    if (banco) { const v = M.validaBanco(banco); if (v.ok) E.banco = v.banco; }
+    recalculaBanco();
+    $("carregando").hidden = true;
+    $("sub-marca").textContent = `${fmt(E.sistemas.length)} sistemas da Saneago · SISAGUA de ${E.atualizado ? new Date(E.atualizado).toLocaleDateString("pt-BR") : "—"}`;
+    mostraAba(location.hash === "#banco" ? "banco" : "lacunas");
+  } catch (e) {
+    document.body.classList.remove("bloqueado");
+    $("carregando").hidden = true;
+    $("falha").hidden = false;
+    $("falha").textContent = "Não foi possível carregar os dados: " + e.message;
+    console.error(e);
+  }
+})();
