@@ -1,0 +1,25 @@
+# Diagnóstico rápido: a API do SISAGUA responde a partir do GitHub Actions? Não publica nada.
+name: Testar API do SISAGUA
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/testar-api.yml"]
+permissions:
+  contents: read
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Pedidos à API
+        run: |
+          for u in \
+            "https://apidadosabertos.saude.gov.br/sisagua/controle-semestral?codigo_ibge=520870&limit=1" \
+            "https://apidadosabertos.saude.gov.br/sisagua/vigilancia-parametros-basicos?codigo_ibge=520870&limit=1" \
+            "https://servicodados.ibge.gov.br/api/v1/localidades/estados/GO" ; do
+            echo "== $u"
+            curl -sS -m 40 -o /tmp/r -w "HTTP %{http_code} em %{time_total}s (IP %{remote_ip})\n" "$u" || echo "FALHOU (curl $?)"
+            head -c 200 /tmp/r 2>/dev/null; echo
+          done
+          echo "== DNS"; getent hosts apidadosabertos.saude.gov.br || echo "sem DNS"
