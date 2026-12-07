@@ -17,31 +17,19 @@ jobs:
         continue-on-error: true
         run: |
           curl -sS -m 30 -o /dev/null -w "API SISAGUA: HTTP %{http_code} em %{time_total}s\n" "https://apidadosabertos.saude.gov.br/sisagua/controle-semestral?codigo_ibge=520870&limit=1" || echo "API SISAGUA: FALHOU"
-      - name: Arquivos em lote (OPENDATASUS)
+      - name: Arquivos em lote (OPENDATASUS e dados.gov.br)
         continue-on-error: true
         run: |
-          for id in sisagua-controle-semestral controle-semestral sisagua-controle-mensal-parametros-basicos sisagua-vigilancia-parametros-basicos sisagua-cadastro-populacao-abastecida sisagua-cadastro-tratamento-de-agua sisagua-cadastro-pontos-de-captacao; do
-            echo "=== $id"
-            curl -sS -m 30 "https://opendatasus.saude.gov.br/api/3/action/package_show?id=$id" -o p.json || { echo "  catálogo FALHOU"; continue; }
-            python3 - <<'PY'
-          import json
-          try: d = json.load(open("p.json"))
-          except Exception as e: print("  resposta não é JSON:", open("p.json").read()[:150]); raise SystemExit
-          if not d.get("success"): print("  não encontrado"); raise SystemExit
-          r = d["result"]; print("  ", r.get("title"), "| modificado:", r.get("metadata_modified"))
-          for x in r["resources"]: print("   -", (x.get("name") or "")[:50], "|", x.get("format"), "|", x.get("last_modified") or x.get("created"), "|", x.get("url"))
-          PY
-          done
-      - name: Baixar um arquivo de teste (cabeçalho e tamanho)
-        continue-on-error: true
-        run: |
-          for id in sisagua-controle-semestral controle-semestral sisagua-vigilancia-parametros-basicos sisagua-controle-mensal-parametros-basicos; do
-            u=$(curl -sS -m 30 "https://opendatasus.saude.gov.br/api/3/action/package_show?id=$id" | python3 -c 'import json,sys
-          try:
-            rs=[x["url"] for x in json.load(sys.stdin)["result"]["resources"] if x.get("url","").lower().endswith((".zip",".csv"))]
-            print(rs[-1] if rs else "")
-          except Exception: print("")')
-            [ -z "$u" ] && continue
-            echo "=== $id → $u"
-            curl -sS -m 30 -I "$u" | grep -iE "^HTTP|content-length|last-modified" || echo "  HEAD FALHOU"
+          for u in \
+            "https://opendatasus.saude.gov.br/api/3/action/package_show?id=sisagua-controle-mensal-parametros-basicos" \
+            "https://opendatasus.saude.gov.br/dataset/sisagua-controle-mensal-parametros-basicos" \
+            "https://dadosabertos.saude.gov.br/api/3/action/package_search?q=sisagua&rows=50" \
+            "https://dados.gov.br/dados/conjuntos-dados/controle-semestral" ; do
+            echo "=== $u"
+            curl -sS -L -m 30 -A "Mozilla/5.0" -o r.txt -w "  HTTP %{http_code} em %{time_total}s, %{size_download} bytes, final %{url_effective}\n" "$u" || echo "  FALHOU"
+            grep -oE 'https?://[^"<> ]+\.(zip|csv)' r.txt | sort -u | head -60 | sed 's/^/   - /'
+            python3 -c 'import json;d=json.load(open("r.txt"));r=d["result"];rs=r["results"] if "results" in r else [r]
+          for p in rs:
+            print("  ##", p.get("name"), "|", p.get("metadata_modified"))
+            for x in p.get("resources",[]): print("     -", (x.get("name") or "")[:45], "|", x.get("last_modified") or x.get("created"), "|", x.get("url"))' 2>/dev/null || true
           done
