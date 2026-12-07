@@ -1,6 +1,7 @@
 # Atualiza os dados de todos os municípios de Goiás na API do SISAGUA e publica o site no GitHub Pages.
 # Roda todo domingo às 03:00 (horário de Brasília) e também pelo botão "Run workflow" na aba Actions.
 # Na primeira semana de cada mês (ou quando pedido) refaz também o cadastro (população e tratamento).
+# "Publicar só o código" (no Run workflow) publica as mudanças do site sem depender da API do SISAGUA.
 name: Atualizar dados e publicar
 
 on:
@@ -10,6 +11,10 @@ on:
     inputs:
       cadastro:
         description: "Refazer também o cadastro (população e tratamento), que leva cerca de 1 hora"
+        type: boolean
+        default: false
+      so_codigo:
+        description: "Publicar só o código: não chama a API do SISAGUA e mantém os dados que já estão no site"
         type: boolean
         default: false
       municipios:
@@ -40,7 +45,8 @@ jobs:
       - name: Decidir se refaz o cadastro
         id: cadastro
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.cadastro }}" = "true" ]; then echo "refazer=sim" >> "$GITHUB_OUTPUT";
+          if [ "${{ inputs.so_codigo }}" = "true" ]; then echo "refazer=nao" >> "$GITHUB_OUTPUT";
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.cadastro }}" = "true" ]; then echo "refazer=sim" >> "$GITHUB_OUTPUT";
           elif [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%d)" -le 7 ]; then echo "refazer=sim" >> "$GITHUB_OUTPUT";
           else echo "refazer=nao" >> "$GITHUB_OUTPUT"; fi
 
@@ -56,6 +62,7 @@ jobs:
           git add cadastro
           git diff --cached --quiet || (git commit -m "Atualiza o cadastro de Goiás ($(date -u +%Y-%m-%d))" && git push)
 
+      # Com "publicar só o código", copia do site no ar os dados de todos os municípios (já cifrados), sem a API.
       - name: Dados de todos os municípios de Goiás
         run: node scripts/atualizar.mjs $MUNICIPIOS
         env:
@@ -64,6 +71,7 @@ jobs:
           PRAZO_MUNICIPIO: "12"
           TEMPO_TOTAL: "280"
           SITE_ANTERIOR: https://ronielsantana.github.io/agua-em-goias/
+          SEM_API: ${{ inputs.so_codigo && 'sim' || '' }}
           SENHA_SITE: ${{ secrets.SENHA_SITE }}
 
       # Recorte da Saneago para a área site/saneago (semestral, sistemas e vigilância).

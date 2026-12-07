@@ -3,7 +3,8 @@
 // Uso: node scripts/atualizar.mjs [ibge ...]   (sem argumentos = todos os municípios de Goiás)
 // Variáveis opcionais: SIMULTANEOS (municípios ao mesmo tempo, padrão 2), PRAZO_MUNICIPIO (min, padrão 12),
 // TEMPO_TOTAL (min, padrão 280), SITE_ANTERIOR (endereço do site publicado, para reaproveitar
-// os dados da semana anterior de um município que falhar).
+// os dados da semana anterior de um município que falhar), SEM_API=sim (publicar só o código: não chama a
+// API do SISAGUA e reaproveita do site publicado os dados de todos os municípios, como estão).
 // O cadastro (população e tratamento) vem de cadastro/*.json, atualizado por scripts/cadastro-go.mjs.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -21,6 +22,8 @@ const SIMULTANEOS = Number(process.env.SIMULTANEOS || 2);
 const PRAZO_MUNICIPIO = Number(process.env.PRAZO_MUNICIPIO || 12) * 60 * 1000;
 const FIM_TOTAL = Date.now() + Number(process.env.TEMPO_TOTAL || 280) * 60 * 1000;
 const SITE_ANTERIOR = (process.env.SITE_ANTERIOR || "").replace(/\/?$/, "/");
+const SEM_API = process.env.SEM_API === "sim";
+if (SEM_API && !SITE_ANTERIOR.startsWith("http")) throw new Error("SEM_API=sim precisa de SITE_ANTERIOR (o site publicado).");
 const inicio = Date.now();
 const min = () => ((Date.now() - inicio) / 60000).toFixed(1) + " min";
 
@@ -29,7 +32,7 @@ if (!r.ok) throw new Error("IBGE respondeu HTTP " + r.status);
 const municipios = (await r.json()).map((m) => ({ i: String(m.id).slice(0, 6), n: m.nome, u: "GO" })).sort((a, b) => a.n.localeCompare(b.n, "pt-BR"));
 const pedidos = process.argv.slice(2).filter((a) => /^\d{6}$/.test(a));
 const alvo = pedidos.length ? municipios.filter((m) => pedidos.includes(m.i)) : municipios;
-console.log(`${alvo.length} município(s) a atualizar, ${SIMULTANEOS} ao mesmo tempo.`);
+console.log(SEM_API ? `Só o código: ${alvo.length} município(s) com os dados do site publicado, sem chamar a API do SISAGUA.` : `${alvo.length} município(s) a atualizar, ${SIMULTANEOS} ao mesmo tempo.`);
 
 const lerCadastro = async (nome) => existsSync(path.join(raiz, "cadastro", nome)) ? JSON.parse(await readFile(path.join(raiz, "cadastro", nome), "utf8")) : [];
 const pop = await lerCadastro("populacao-go.json"), trat = await lerCadastro("tratamento-go.json");
@@ -80,6 +83,7 @@ const fila = [...alvo];
 await Promise.all(Array.from({ length: SIMULTANEOS }, async () => {
   while (fila.length) {
     const m = fila.shift();
+    if (SEM_API) { await reaproveita(m, "publicação só do código"); continue; }
     if (Date.now() > FIM_TOTAL) { await reaproveita(m, "tempo total da atualização esgotado"); continue; }
     try { await processa(m); } catch (e) { console.log(`ERRO em ${m.n}: ${e.message}`); await reaproveita(m, e.message); }
   }
@@ -93,5 +97,13 @@ const indice = {
 await writeFile(path.join(saida, "indice.json"), JSON.stringify(indice));
 console.log(`Pronto em ${min()}: ${Object.keys(resumo).length} atualizados, ${reaproveitados.length} com dados anteriores, ${semDados.length} sem dados; ${indice.municipios.length} municípios no site.`);
 if (semDados.length) console.log("Sem dados: " + semDados.join(", "));
+// Só o código: falha (sem publicar) se o site novo ficaria com menos municípios que o publicado, ou se não foi
+// possível ler o índice publicado para conferir; nunca troca o site no ar por um incompleto.
+if (SEM_API) {
+  const antes = Object.keys(indiceAnt).length;
+  if (!antes) { console.log("Não foi possível ler o índice do site publicado (falta SENHA_SITE ou o site não respondeu); nada publicado."); process.exit(1); }
+  if (indice.municipios.length < antes) { console.log(`O site publicado tem ${antes} municípios e só ${indice.municipios.length} foram copiados; nada publicado.`); process.exit(1); }
+  process.exit(0);
+}
 // Falha a execução (sem publicar) se quase nada foi atualizado: melhor manter o site anterior no ar.
 if (alvo.length >= 20 && Object.keys(resumo).length < alvo.length * 0.5) { console.log("Menos da metade dos municípios foi atualizada; o site anterior continua no ar."); process.exit(1); }
