@@ -304,3 +304,11 @@ main > section { min-width: 0; }
 #lab-tabela select { max-width: 18rem; }
 #lab-planilhas { margin: 0 0 .75rem; }
 .lab-avisos summary { cursor: pointer; margin-top: .5rem; }
+/* BI: um sistema */
+a.btn { text-decoration: none; }
+.cab-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+#bi-sist-tabela td.fora { color: var(--bad); font-weight: 500; }
+#bi-sist-tabela tr.linha-fora td:nth-child(2) { font-weight: 500; }
+.ranking tr[data-chave]:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+@media print { #bi-sist-painel, #bi-sist-csv { display: none; } }
+#bi-sist-cartao { scroll-margin-top: 120px; }

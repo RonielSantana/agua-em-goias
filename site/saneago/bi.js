@@ -31,6 +31,7 @@ const BI = (() => {
       montaControles();
       B.pronto = true;
     }
+    if (B.focoPendente) { const c = B.focoPendente; B.focoPendente = null; aplicaFocoSistema(c); }
     if (B.comVig && !B.vig) await carregaVig();
     // a hierarquia pode ter mudado na aba Banco: tira da trilha e do agrupamento os níveis que deixaram de existir
     const ok = new Set(A.niveisDisponiveis(contexto()).map((n) => n.id));
@@ -80,6 +81,15 @@ const BI = (() => {
     $("bi-vig").onchange = async (e) => { B.comVig = e.target.checked; if (B.comVig && !B.vig) await carregaVig(); muda(); };
     segmentado("bi-pontos", (v) => { B.pontos = v; muda(); });
     segmentado("bi-mapa-tipo", (v) => { B.mapa = v; desenhaMapa(); });
+    // escolha direta de um sistema (nome, código ou município): a trilha passa a ser só esse sistema
+    B.opSistemas = new Map();
+    for (const s of [...E.sistemas].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))) B.opSistemas.set(`${s.nome} · ${s.codigo} · ${E.municipios.get(s.ibge) || s.ibge}`, s.codigo);
+    $("bi-sistemas-lista").innerHTML = [...B.opSistemas.keys()].map((v) => `<option value="${esc(v)}"></option>`).join("");
+    $("bi-sistema").onchange = (e) => {
+      const v = e.target.value.trim(), cod = B.opSistemas.get(v) || E.sistemas.find((s) => s.codigo.toUpperCase() === v.toUpperCase())?.codigo;
+      if (cod) { e.target.value = ""; aplicaFocoSistema(cod); }
+    };
+    $("bi-sist-csv").onclick = csvSistema;
     $("bi-param").onchange = (e) => {
       const k = A.chaveParam(e.target.value);
       if (B.listaParams.has(k)) { B.params.set(k, B.listaParams.get(k).nome); e.target.value = ""; muda(); }
@@ -99,6 +109,7 @@ const BI = (() => {
       const tr = e.target.closest("tr[data-chave]");
       if (tr) detalha(tr.dataset.chave, tr.dataset.nome);
     };
+    $("bi-ranking").onkeydown = (e) => { const tr = e.target.closest("tr[data-chave]"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); detalha(tr.dataset.chave, tr.dataset.nome); } };
     $("bi-ranking-csv").onclick = csvRanking;
     $("bi-foras-csv").onclick = csvForas;
   }
@@ -111,13 +122,27 @@ const BI = (() => {
   }
   // Desce um nível a partir da unidade clicada.
   function detalha(chave, nome, nivel = B.nivel) {
-    if (nivel === "sistema" || B.trilha.some((t) => t.nivel === nivel)) return; // um passo por nível: a trilha inteira filtra
+    if (B.trilha.some((t) => t.nivel === nivel)) return; // um passo por nível: a trilha inteira filtra
+    if (nivel === "sistema") { B.trilha.push({ nivel, chave, nome }); B.nivel = "sistema"; desenha(); $("bi-sist-cartao").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     const niveis = A.niveisDisponiveis(contexto()).map((n) => n.id);
     B.trilha.push({ nivel, chave, nome });
     const depois = niveis.slice(niveis.indexOf(nivel) + 1).filter((n) => !B.trilha.some((t) => t.nivel === n));
     B.nivel = depois.includes("municipio") && ["regiao", "escritorio", "saneago"].includes(nivel) && !depois.some((n) => ["superintendencia", "regional", "distrito"].includes(n)) ? "municipio" : depois[0] || "sistema";
     desenha();
   }
+
+  // Foco direto num sistema (busca ou link do painel Água em Goiás).
+  function aplicaFocoSistema(codigo) {
+    const s = contexto().sistemas.get(codigo);
+    if (!s) return false;
+    if (!B.pronto) { B.focoPendente = codigo; return true; }
+    B.trilha = [{ nivel: "sistema", chave: codigo, nome: s.nome }];
+    B.nivel = "sistema";
+    desenha();
+    $("bi-sist-cartao").scrollIntoView({ block: "start" });
+    return true;
+  }
+  const sistemaFocado = () => B.trilha.find((t) => t.nivel === "sistema")?.chave || null;
 
   // ---------- cálculo ----------
   function filtros() {
@@ -159,6 +184,7 @@ const BI = (() => {
     $("bi-chips").innerHTML = [...B.params].map(([k, n]) => `<span class="chip">${esc(n)}<button data-k="${esc(k)}" title="Tirar"><span class="ms">close</span></button></span>`).join("");
     $("bi-vig-cartao").hidden = !B.comVig;
     B.ultimo = calcula();
+    desenhaSistema();
     desenhaKpis(); desenhaMapa(); desenhaTendencia(); desenhaGrupos(); desenhaRanking(); desenhaParams(); desenhaVig(); desenhaMatriz(); desenhaForas();
     B.sujo = false;
   }
@@ -267,13 +293,44 @@ const BI = (() => {
     $("bi-ranking-titulo").textContent = `${nomeNivel(B.nivel)} (${l.length})`;
     const cols = COLS.filter(([c]) => c !== "ecoli" || B.comVig);
     $("bi-ranking").innerHTML = `<thead><tr>${cols.map(([c, t]) => `<th data-col="${c}">${t}${c === col ? (desc ? " ↓" : " ↑") : ""}</th>`).join("")}</tr></thead><tbody>${l.map((x) =>
-      `<tr data-chave="${esc(x.chave)}" data-nome="${esc(x.nome)}"><td>${esc(x.nome)}${x.sub ? ` <span class="cod">${esc(x.sub)} · ${esc(x.chave)}</span>` : ""}</td><td class="num">${fmt(x.sistemas)}</td><td class="num">${fmt(x.pop)}</td><td class="num">${fmt(x.avaliados)}</td><td class="num">${fmt(x.fora)}</td><td><span class="taxa-barra"><i style="width:${((x.taxa || 0) / maxT) * 100}%"></i></span>${pct1(x.taxa)}</td><td class="num">${fmt(x.sistemasNC)}</td><td>${x.cob == null ? "—" : `<span class="barra-pct"><i style="width:${x.cob * 100}%"></i></span>${pct(x.cob)}`}</td>${B.comVig ? `<td class="num">${x.ecoli == null ? "—" : `${pct1(x.ecoli)} (${fmt(x.ecoliN)})`}</td>` : ""}</tr>`).join("")}</tbody>`;
+      `<tr data-chave="${esc(x.chave)}" data-nome="${esc(x.nome)}" tabindex="0"><td>${esc(x.nome)}${x.sub ? ` <span class="cod">${esc(x.sub)} · ${esc(x.chave)}</span>` : ""}</td><td class="num">${fmt(x.sistemas)}</td><td class="num">${fmt(x.pop)}</td><td class="num">${fmt(x.avaliados)}</td><td class="num">${fmt(x.fora)}</td><td><span class="taxa-barra"><i style="width:${((x.taxa || 0) / maxT) * 100}%"></i></span>${pct1(x.taxa)}</td><td class="num">${fmt(x.sistemasNC)}</td><td>${x.cob == null ? "—" : `<span class="barra-pct"><i style="width:${x.cob * 100}%"></i></span>${pct(x.cob)}`}</td>${B.comVig ? `<td class="num">${x.ecoli == null ? "—" : `${pct1(x.ecoli)} (${fmt(x.ecoliN)})`}</td>` : ""}</tr>`).join("")}</tbody>`;
   }
   function csvRanking() {
     const l = linhasRanking();
     const cab = ["Unidade", "Código", "Sistemas", "População", "Análises avaliadas", "Acima do VMP", "Taxa acima do VMP (%)", "Sistemas com NC", "Semestrais completos 10 anos (%)", "E. coli presente na vigilância (%)"];
     const n = (x, d = 2) => (x == null ? "" : (x * 100).toFixed(d).replace(".", ","));
     baixa(new Blob([M.csv([cab, ...l.map((x) => [x.nome, x.chave, x.sistemas, x.pop, x.avaliados, x.fora, n(x.taxa), x.sistemasNC, n(x.cob, 1), n(x.ecoli)])])], { type: "text/csv;charset=utf-8" }), `bi-saneago-${B.nivel}.csv`);
+  }
+
+  // ---------- um sistema: todos os parâmetros com o VMP (como no painel Água em Goiás) ----------
+  function linhasSistema() {
+    const f = filtros();
+    return A.tabelaParametros([{ dados: E.semestral, origem: "SISAGUA" }, { dados: E.comp.valem, origem: "PDF" }], f, contexto());
+  }
+  function desenhaSistema() {
+    const cod = sistemaFocado(), cartao = $("bi-sist-cartao");
+    cartao.hidden = !cod;
+    if (!cod) return;
+    const s = contexto().sistemas.get(cod), mun = s ? E.municipios.get(s.ibge) || s.ibge : "";
+    const l = linhasSistema(), fora = l.filter((p) => p.fora).length;
+    const rotPontos = { tratada: "água tratada", captacao: "captação (água bruta: VMP só de comparação)", todos: "todos os pontos" }[B.pontos];
+    $("bi-sist-titulo").textContent = `Parâmetros de ${s?.nome || cod}`;
+    $("bi-sist-sub").textContent = `${cod}${s?.tipo ? " · " + s.tipo : ""} · ${mun} · ${B.anoIni}–${B.anoFim} · ${rotPontos}${s?.anos?.[E.ultimoAnoCadastro] ? ` · população ${fmt(s.anos[E.ultimoAnoCadastro])} (cadastro ${E.ultimoAnoCadastro})` : ""}. ${fmt(l.length)} parâmetro(s), ${fmt(fora)} com resultado acima do VMP.`;
+    const painel = $("bi-sist-painel");
+    painel.hidden = !s?.ibge;
+    if (s?.ibge) painel.href = `../#m=${encodeURIComponent(s.ibge)}&aba=semestral&sistema=${encodeURIComponent(cod)}`;
+    const data = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
+    const ult = (u) => !u ? "—" : u.aval === "abaixoLD" ? `&lt; LD/LQ <span class="cod">${data(u.data)}</span>` : `${num(u.resultado)} <span class="cod">${data(u.data)}</span>`;
+    $("bi-sist-tabela").innerHTML = l.length ? `<thead><tr><th>Grupo</th><th>Parâmetro</th><th>VMP</th><th>Análises</th><th>&lt; LD/LQ</th><th>Acima do VMP</th><th>Taxa</th><th>Maior resultado</th><th>Último resultado</th></tr></thead><tbody>${l.map((p) =>
+      `<tr${p.fora ? ` class="linha-fora"` : ""}><td>${esc(p.grupo)}</td><td>${esc(p.nome)}</td><td class="num">${p.vmp == null ? "—" : `${num(p.vmp)} ${esc(p.unidade)}`}</td><td class="num">${fmt(p.avaliados)}</td><td class="num">${fmt(p.abaixoLD)}</td><td class="num ${p.fora ? "fora" : ""}">${fmt(p.fora)}</td><td class="num">${pct1(p.taxa)}</td><td class="num">${p.max ? `${num(p.max.resultado)}${p.max.razao ? ` <span class="cod">${p.max.razao.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}× VMP${A.suspeito(p.max.razao) ? " ⚠" : ""}</span>` : ""}` : "—"}</td><td class="num">${ult(p.ultimo)}</td></tr>`).join("")}</tbody>`
+      : `<tbody><tr><td class="vazio">Sem análises deste sistema no filtro (anos, pontos, origem e parâmetros).</td></tr></tbody>`;
+  }
+  function csvSistema() {
+    const cod = sistemaFocado(); if (!cod) return;
+    const n = (x) => (x == null || isNaN(x) ? "" : String(x).replace(".", ","));
+    const cab = ["Grupo", "Parâmetro", "VMP", "Unidade", "Análises avaliadas", "Abaixo do LD/LQ", "Acima do VMP", "Taxa acima do VMP (%)", "Maior resultado", "Maior resultado/VMP", "Data do maior", "Último resultado (−1 = abaixo do LD/LQ)", "Data do último", "Ponto do último"];
+    const linhas = linhasSistema().map((p) => [p.grupo, p.nome, n(p.vmp), p.unidade, p.avaliados, p.abaixoLD, p.fora, p.taxa == null ? "" : n((p.taxa * 100).toFixed(2)), n(p.max?.resultado), p.max?.razao ? n(p.max.razao.toFixed(2)) : "", p.max?.data?.slice(0, 10) || "", n(p.ultimo?.resultado), p.ultimo?.data?.slice(0, 10) || "", p.ultimo?.ponto || ""]);
+    baixa(new Blob([M.csv([cab, ...linhas])], { type: "text/csv;charset=utf-8" }), `parametros-${cod}-${B.anoIni}-${B.anoFim}.csv`);
   }
 
   // ---------- matriz, vigilância, lista ----------
@@ -316,6 +373,6 @@ const BI = (() => {
     baixa(new Blob([M.csv([cab, ...linhas])], { type: "text/csv;charset=utf-8" }), `acima-do-vmp-saneago-${B.anoIni}-${B.anoFim}.csv`);
   }
 
-  return { abre, desenha, get sujo() { return B.sujo; }, set sujo(v) { B.sujo = v; }, estado: B };
+  return { abre, desenha, focaSistema: aplicaFocoSistema, get sujo() { return B.sujo; }, set sujo(v) { B.sujo = v; }, estado: B };
 })();
 window.BI = BI;

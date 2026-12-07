@@ -173,3 +173,23 @@ test("revisão: código fora do cadastro vira problema, não sistema aplicado", 
   const r = A.lerHierarquia([{ "Código do sistema": "S999999999999", Distrito: "D" }, { "Código do sistema": "S520110000001", Distrito: "D1" }], ctx);
   assert.equal(r.sistemas, 1); assert.equal(r.problemas.length, 1);
 });
+
+test("tabela de parâmetros de um sistema: VMP mais recente, contagens, maior e último resultado", () => {
+  const ctx = { sistemas: new Map([["S1", { codigo: "S1", ibge: "520010" }], ["S2", { codigo: "S2", ibge: "520010" }]]), municipios: new Map(), msb: {}, hierarquia: {} };
+  const reg = (o) => ({ forma: "S1", ibge: "520010", ano: 2024, semestre: 1, ponto: "SAÍDA DO TRATAMENTO", grupo: "Inorgânicos", unidade: "mg/L", ...o });
+  const dados = [
+    reg({ parametro: "Nitrato (como N)", resultado: 5, vmp: 10, data: "2023-03-01" }),
+    reg({ parametro: "Nitrato (como N)", resultado: 12, vmp: 10, data: "2024-03-01" }),
+    reg({ parametro: "Nitrato (como N)", resultado: -1, vmp: 10, data: "2024-09-01" }),
+    reg({ parametro: "Arsênio", resultado: 0.001, vmp: 0.05, data: "2020-01-01" }),
+    reg({ parametro: "Arsênio", resultado: 0.002, vmp: 0.01, data: "2024-01-01" }),
+    reg({ parametro: "Arsênio", resultado: 9, vmp: 0.01, data: "2024-02-01", forma: "S2" }), // outro sistema: fora
+    reg({ parametro: "Nitrato (como N)", resultado: 50, vmp: 10, data: "2024-03-01", ponto: "PONTO DE CAPTAÇÃO" }), // captação: fora com "tratada"
+  ];
+  const l = A.tabelaParametros([{ dados, origem: "SISAGUA" }], { pontos: "tratada", foco: [{ nivel: "sistema", chave: "S1" }] }, ctx);
+  assert.deepEqual(l.map((p) => p.nome), ["Nitrato (como N)", "Arsênio"]); // acima do VMP primeiro
+  const [n, as] = l;
+  assert.equal(n.avaliados, 3); assert.equal(n.fora, 1); assert.equal(n.abaixoLD, 1);
+  assert.equal(n.max.resultado, 12); assert.equal(n.ultimo.aval, "abaixoLD"); assert.equal(n.ultimo.data, "2024-09-01");
+  assert.equal(as.vmp, 0.01); assert.equal(as.fora, 0); assert.equal(as.avaliados, 2); assert.equal(as.taxa, 0);
+});

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..700&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&icon_names=analytics,arrow_downward,arrow_upward,bar_chart,check_circle,close,dark_mode,database,download,error,factory,filter_alt_off,history,info,light_mode,location_on,lock,logout,refresh,science,search,table_chart,water_drop&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&icon_names=analytics,arrow_downward,arrow_upward,bar_chart,check_circle,close,dark_mode,database,download,error,factory,filter_alt_off,history,info,light_mode,location_on,lock,logout,monitoring,refresh,science,search,table_chart,water_drop&display=block">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script>window.SISAGUA_SITE = { base: "dados/", estado: "Goiás", protegido: true };</script>
 <style>
@@ -230,6 +230,7 @@ body.bloqueado .busca, body.bloqueado .abas, body.bloqueado #b-atualizar, body.b
     </div>
     <div class="acoes">
       <button class="icone-btn" id="b-atualizar" hidden title="Baixar de novo os dados deste município" disabled><span class="ms">refresh</span></button>
+      <a class="icone-btn" id="b-saneago" href="saneago/" title="Semestral Saneago (BI, lacunas e relatório dos sistemas da Saneago)" aria-label="Abrir a área Semestral Saneago"><span class="ms">monitoring</span></a>
       <button class="icone-btn" id="b-tema" title="Alternar tema claro/escuro"><span class="ms">dark_mode</span></button>
       <button class="icone-btn" id="b-sair" title="Sair (pede a senha de novo)" hidden><span class="ms">logout</span></button>
     </div>
@@ -463,6 +464,9 @@ function gravaHash() {
   if (estado.aba !== "geral") p.set("aba", estado.aba);
   for (const k of ["sistema", "ano", "mes", "param"]) { const v = $("f-" + k).value; if (v) p.set(k, v); }
   history.replaceState(null, "", "#" + p.toString());
+  // com um sistema escolhido, o atalho da área Saneago abre o BI já nesse sistema
+  const sis = $("f-sistema").value;
+  $("b-saneago").href = sis ? `saneago/#bi&sistema=${encodeURIComponent(sis)}` : "saneago/";
 }
 
 // ======================================================================

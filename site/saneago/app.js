@@ -451,7 +451,10 @@ function eventos() {
     recalculaBanco();
     $("carregando").hidden = true;
     $("sub-marca").textContent = `${fmt(E.sistemas.length)} sistemas da Saneago · SISAGUA de ${E.atualizado ? new Date(E.atualizado).toLocaleDateString("pt-BR") : "—"}`;
-    mostraAba(["#banco", "#bi", "#relatorio", "#pdf"].includes(location.hash) ? location.hash.slice(1) : "lacunas");
+    // #bi&sistema=CÓDIGO (link do painel Água em Goiás) abre o BI já num sistema
+    const hp = new URLSearchParams(location.hash.slice(1)), sistemaLink = hp.get("sistema");
+    if (sistemaLink && BI.focaSistema(sistemaLink)) mostraAba("bi");
+    else mostraAba(["banco", "bi", "relatorio", "pdf"].find((a) => hp.has(a)) || "lacunas");
   } catch (e) {
     document.body.classList.remove("bloqueado");
     $("carregando").hidden = true;

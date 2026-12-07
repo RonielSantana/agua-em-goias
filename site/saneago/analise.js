@@ -196,6 +196,34 @@
   }
 
   // ---------- vigilância (mesmas regras do painel Água em Goiás) ----------
+  // Tabela de parâmetros de um recorte (no BI, um sistema): cada parâmetro com o VMP e a unidade mais recentes,
+  // análises avaliadas, abaixo do LD/LQ, acima do VMP, o maior resultado em relação ao VMP e o último resultado.
+  // Mesmos filtros e mesma avaliação do resto do BI (avalia/passa). Ordem: acima do VMP primeiro, depois grupo e nome.
+  function tabelaParametros(fontes, f, ctx) {
+    const ps = new Map();
+    for (const { r, origem } of registros(fontes)) {
+      if (!passa(r, origem, f, ctx)) continue;
+      const k = chaveParam(r.parametro), aval = avalia(r.resultado, r.vmp), data = String(r.data || "");
+      let p = ps.get(k);
+      if (!p) ps.set(k, (p = { chave: k, grupo: r.grupo || "(sem grupo)", nomes: new Map(), vmp: null, unidade: "", dataVmp: "", registros: 0, avaliados: 0, abaixoLD: 0, fora: 0, semRef: 0, max: null, ultimo: null }));
+      p.nomes.set(r.parametro, (p.nomes.get(r.parametro) || 0) + 1);
+      p.registros++;
+      if (aval === "fora" || aval === "conforme" || aval === "abaixoLD") p.avaliados++;
+      if (aval === "abaixoLD") p.abaixoLD++;
+      if (aval === "fora") p.fora++;
+      if (aval === "semRef") p.semRef++;
+      if (r.vmp != null && r.vmp !== "" && !isNaN(r.vmp) && data >= p.dataVmp) { p.vmp = Number(r.vmp); p.unidade = r.unidade || p.unidade; p.dataVmp = data; }
+      if (!p.unidade && r.unidade) p.unidade = r.unidade;
+      if (aval === "fora" || aval === "conforme") {
+        const razao = r.vmp ? r.resultado / r.vmp : null;
+        if (razao != null && (!p.max || razao > p.max.razao)) p.max = { razao, resultado: Number(r.resultado), data, ponto: r.ponto };
+      }
+      if (aval !== "semValor" && (!p.ultimo || data > p.ultimo.data)) p.ultimo = { resultado: Number(r.resultado), data, ponto: r.ponto, aval };
+    }
+    const lista = [...ps.values()].map(({ nomes, dataVmp, ...p }) => ({ ...p, nome: [...nomes].sort((a, b) => b[1] - a[1])[0][0], taxa: p.avaliados ? p.fora / p.avaliados : null }));
+    return lista.sort((a, b) => (b.fora > 0) - (a.fora > 0) || a.grupo.localeCompare(b.grupo, "pt-BR") || a.nome.localeCompare(b.nome, "pt-BR"));
+  }
+
   const LIMITES_VIG = { turbidez: { ref: "até 5,0 uT", max: 5 }, cloro: { ref: "0,2 a 5,0 mg/L", min: 0.2, max: 5 }, ph: { ref: "6,0 a 9,0", min: 6, max: 9 }, fluoreto: { ref: "até 1,5 mg/L", max: 1.5 } };
   const NOMES_VIG = { ecoli: "Escherichia coli", coliformes: "Coliformes totais", turbidez: "Turbidez", cloro: "Cloro residual livre", ph: "pH", fluoreto: "Fluoreto" };
   function tipoVig(p) {
@@ -281,5 +309,5 @@
   }
 
   return { chaveParam, eTratada, eCaptacao, AVALIACOES, avalia, AGROTOXICOS, agrotoxico, NIVEIS, unidade, niveisDisponiveis,
-    taxa, novaEst, somaEst: soma, ibgeDe, SUSPEITO, suspeito, registros, noFoco, passa, agrega, LIMITES_VIG, NOMES_VIG, classificaVig, agregaVigilancia, lerHierarquia };
+    taxa, novaEst, somaEst: soma, tabelaParametros, ibgeDe, SUSPEITO, suspeito, registros, noFoco, passa, agrega, LIMITES_VIG, NOMES_VIG, classificaVig, agregaVigilancia, lerHierarquia };
 });

@@ -120,6 +120,12 @@
         <label class="caixa campo-caixa"><input type="checkbox" id="bi-vig" checked> Vigilância (Secretaria de Saúde)</label>
       </div>
       <div class="barra">
+        <label class="campo busca">Ver um sistema
+          <input id="bi-sistema" list="bi-sistemas-lista" placeholder="Digite o nome, o código ou o município e escolha o sistema" autocomplete="off">
+          <datalist id="bi-sistemas-lista"></datalist>
+        </label>
+      </div>
+      <div class="barra">
         <label class="campo">Grupo de parâmetros<select id="bi-grupo"></select></label>
         <label class="campo">Classe de agrotóxico<select id="bi-classe"></select></label>
         <label class="campo">Grupo químico<select id="bi-gquim"></select></label>
@@ -134,6 +140,13 @@
 
     <div class="kpis" id="bi-kpis"></div>
 
+    <div class="cartao" id="bi-sist-cartao" hidden>
+      <div class="cartao-cab"><div><h2 id="bi-sist-titulo">Parâmetros do sistema</h2><p class="sub" id="bi-sist-sub"></p></div>
+        <div class="cab-acoes"><a class="btn" id="bi-sist-painel" title="Vigilância, controle mensal e semestral deste sistema no painel Água em Goiás"><span class="ms">open_in_new</span>Abrir no painel Água em Goiás</a><button class="btn" id="bi-sist-csv"><span class="ms">download</span>CSV</button></div></div>
+      <p class="sub">Todos os parâmetros do controle semestral com o VMP mais recente, nos mesmos filtros do BI. Parâmetros com resultado acima do VMP primeiro. Para voltar a todos os sistemas, clique em "Saneago" na trilha acima.</p>
+      <div class="grade-rolagem"><table class="tabela" id="bi-sist-tabela"></table></div>
+    </div>
+
     <div class="cartao">
       <div class="cartao-cab"><div><h2 id="bi-mapa-titulo">Mapa</h2><p class="sub" id="bi-mapa-sub"></p></div>
         <div class="seg" id="bi-mapa-tipo"><button data-v="simbolos" class="ativo">Símbolos proporcionais</button><button data-v="calor">Mapa de calor</button><button data-v="coropletico">Coroplético</button></div></div>
@@ -146,7 +159,7 @@
     </div>
 
     <div class="cartao">
-      <div class="cartao-cab"><div><h2 id="bi-ranking-titulo">Unidades</h2><p class="sub">Clique numa linha para detalhar. Clique no cabeçalho para ordenar.</p></div>
+      <div class="cartao-cab"><div><h2 id="bi-ranking-titulo">Unidades</h2><p class="sub">Clique numa linha para detalhar (num sistema, mostra todos os parâmetros com o VMP). Clique no cabeçalho para ordenar.</p></div>
         <button class="btn" id="bi-ranking-csv"><span class="ms">download</span>CSV</button></div>
       <div class="grade-rolagem curta"><table class="tabela ranking" id="bi-ranking"></table></div>
     </div>
