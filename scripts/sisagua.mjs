@@ -32,7 +32,8 @@ async function pagina(url, falhas, prazo, limite = 1000, n = 0) {
     } catch (e) {
       registro.erros++;
       if ((t === 3 || erro500) && limite >= 1000) console.log(`  pedido falhou (${e.name === "TimeoutError" ? "demorou mais de " + TEMPO_PEDIDO / 1000 + " s" : e.message}): ${u.replace(API, "")}`);
-      if (erro500) break;
+      // com 500, desce para pedaços menores logo; com 1 registro só, tenta de novo (o 500 às vezes é passageiro)
+      if (erro500 && limite > 1) break;
       await espera(3000 * t);
     }
   }

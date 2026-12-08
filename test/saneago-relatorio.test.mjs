@@ -1,4 +1,4 @@
-// Testes do conteúdo do relatório. Uso: node --test test/
+// Testes do conteúdo do relatório. Uso: node --test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";

@@ -1,4 +1,4 @@
-// Testes do motor da área Saneago. Uso: node --test test/
+// Testes do motor da área Saneago. Uso: node --test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -125,4 +125,20 @@ test("presença a partir do pacote é igual à das linhas", () => {
 test("csv: texto que viraria fórmula ganha apóstrofo; número negativo e \r ficam certos", () => {
   const t = M.csv([["=HYPERLINK(1)", "-1", "-0,5", "@x", "a\rb"]]);
   assert.equal(t.replace(/^\uFEFF/, ""), `'=HYPERLINK(1);-1;-0,5;'@x;"a\rb"`);
+});
+
+test("completude: só a água tratada cumpre o grupo; só captação deixa incompleto", () => {
+  const CAP = "PONTO DE CAPTAÇÃO", SAIDA = "SAÍDA DO TRATAMENTO", REDE = "SISTEMA DE DISTRIBUIÇÃO";
+  const so = (ponto) => M.GRUPOS_ESPERADOS.map((g) => reg(2025, 1, g, { ponto }));
+  const sit = (regs) => M.situacao(sistema, M.sem(2025, 1), M.presenca(regs), 2025);
+  const cap = sit(so(CAP));
+  assert.equal(cap.situacao, "incompleto"); assert.equal(cap.faltam.length, 5);
+  assert.equal(sit(so(SAIDA)).situacao, "completo");
+  assert.equal(sit([...so(CAP).slice(1), reg(2025, 1, M.GRUPOS_ESPERADOS[0], { ponto: REDE })]).faltam.length, 4);
+  // pacote compactado dá o mesmo que a lista de objetos
+  const regs = [...so(CAP), reg(2025, 1, "Agrotóxicos", { ponto: SAIDA })];
+  const c = Object.keys(regs[0]), pacote = { __c: c, __v: regs.map((o) => c.map((k) => o[k])) };
+  const a = M.presenca(regs).get("S520005000001").get("2025/1"), b = M.presencaDePacote(pacote).get("S520005000001").get("2025/1");
+  assert.deepEqual([...a.grupos], ["Agrotóxicos"]); assert.deepEqual([...b.grupos], ["Agrotóxicos"]);
+  assert.equal(a.registros, 6); assert.equal(b.registros, 6); assert.equal(a.pontos.size, 2);
 });
