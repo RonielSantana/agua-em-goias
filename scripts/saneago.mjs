@@ -24,13 +24,19 @@ const desempacota = (o) => (o && o.__c && o.__v ? o.__v.map((l) => Object.fromEn
 
 // Cadastro de Goiás → sistemas da Saneago (SAA e SAC), com a população e o tipo de manancial de cada ano
 // ("superficial" se tem alguma captação superficial, senão "subterraneo"; a frequência dos subprodutos depende disso).
+// Um sistema que atende vários municípios tem uma linha por município em cada ano (o de Goiânia atende também
+// Aparecida, Trindade e Senador Canedo): a população do ano é a soma delas, e o município do sistema é o do código
+// (S + IBGE de 6 dígitos + sequência) quando ele está entre os atendidos; senão, o de maior população no último ano.
 export function sistemasDoCadastro(populacao, tratamento) {
-  const sist = new Map();
+  const sist = new Map(), popMun = new Map(); // popMun: forma → Map ano → Map ibge → população
   for (const r of populacao) {
     if (!eSaneago(r.instituicao) || !/^(SAA|SAC)$/.test(r.tipo || "") || !r.forma) continue;
     const s = sist.get(r.forma) || { codigo: r.forma, nome: r.nome, tipo: r.tipo, ibge: r.ibge, anos: {}, etas: [], escritorios: [] };
     const ano = Number(r.ano);
-    if (!s.ultimoNome || ano >= s.ultimoNome) { s.nome = r.nome; s.tipo = r.tipo; s.ibge = r.ibge; s.ultimoNome = ano; }
+    if (!s.ultimoNome || ano >= s.ultimoNome) { s.nome = r.nome; s.tipo = r.tipo; s.ultimoNome = ano; }
+    const pm = popMun.get(r.forma) || popMun.set(r.forma, new Map()).get(r.forma);
+    const pa = pm.get(ano) || pm.set(ano, new Map()).get(ano);
+    pa.set(r.ibge, (pa.get(r.ibge) || 0) + (Number(r.pop) || 0));
     s.anos[ano] = (s.anos[ano] || 0) + (Number(r.pop) || 0);
     if (r.capt_superficial === "S") (s.manancial ||= {})[ano] = "superficial";
     else if (r.capt_subterranea === "S" && !s.manancial?.[ano]) (s.manancial ||= {})[ano] = "subterraneo";
@@ -40,7 +46,12 @@ export function sistemasDoCadastro(populacao, tratamento) {
     const s = sist.get(r.forma);
     if (s && r.eta && !s.etas.includes(r.eta)) s.etas.push(r.eta);
   }
-  for (const s of sist.values()) delete s.ultimoNome;
+  for (const s of sist.values()) {
+    const pa = popMun.get(s.codigo).get(s.ultimoNome), doCodigo = s.codigo.slice(1, 7);
+    s.ibge = pa.has(doCodigo) ? doCodigo : [...pa].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
+    if (pa.size > 1) s.atende = [...pa.keys()].sort();
+    delete s.ultimoNome;
+  }
   return sist;
 }
 

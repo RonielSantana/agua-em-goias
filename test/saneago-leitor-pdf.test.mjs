@@ -1,4 +1,4 @@
-// Testes do leitor do formulário de controle semestral (site/saneago/leitor-pdf.js). Uso: node --test test/
+// Testes do leitor do formulário de controle semestral (site/saneago/leitor-pdf.js). Uso: node --test
 // O formulário de teste é sintético: só posições e textos, sem nenhum dado de pessoa.
 import { test } from "node:test";
 import assert from "node:assert/strict";

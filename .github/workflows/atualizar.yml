@@ -50,12 +50,17 @@ jobs:
           elif [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%d)" -le 7 ]; then echo "refazer=sim" >> "$GITHUB_OUTPUT";
           else echo "refazer=nao" >> "$GITHUB_OUTPUT"; fi
 
+      # Se o cadastro falhar (API fora do ar, página pulada), segue com o cadastro guardado no repositório:
+      # o script não grava nada incompleto e a atualização semanal dos municípios não fica para trás.
       - name: Cadastro de Goiás (mensal)
+        id: refazer-cadastro
         if: steps.cadastro.outputs.refazer == 'sim'
+        continue-on-error: true
+        timeout-minutes: 120
         run: node scripts/cadastro-go.mjs
 
       - name: Guardar o cadastro no repositório
-        if: steps.cadastro.outputs.refazer == 'sim'
+        if: steps.cadastro.outputs.refazer == 'sim' && steps.refazer-cadastro.outcome == 'success'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

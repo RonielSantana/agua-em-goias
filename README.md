@@ -51,7 +51,8 @@ Página separada do painel, com a mesma senha, para o controle semestral dos sis
 - **Lacunas**: grade sistema × semestre (completo, incompleto, ausente, não exigível) com janelas de 5 e 10 anos
   e desde 2014, agrupada por município ou escritório regional; exporta os faltantes em CSV. "Completo" segue a
   frequência mínima de cada grupo na Portaria GM/MS nº 888/2021 (subprodutos da desinfecção anuais em SAA de
-  manancial subterrâneo com menos de 50 mil habitantes; o resto, semestral).
+  manancial subterrâneo com menos de 50 mil habitantes; o resto, semestral). Só a água tratada (saída do tratamento e
+  rede) cumpre o grupo; resultado só da captação deixa o semestre incompleto.
 - **Completar**, com PDF do SISAGUA: escolhe ou arrasta os PDFs do formulário "Controle Semestral – SAA" do SISAGUA (um por
   ETA/UTA e semestre). A leitura é feita no navegador: tira o sistema, o semestre e, por ponto, cada parâmetro com
   data da coleta, resultado (caixa "< LD" ou "< LQ" vira −1, como no SISAGUA), VMP, LD e LQ. Mostra os registros e
@@ -82,15 +83,15 @@ Página separada do painel, com a mesma senha, para o controle semestral dos sis
 | Arquivo | Para quê |
 |---|---|
 | `scripts/saneago.mjs` | junta os municípios e grava `saneago-sistemas`, `saneago-semestral` e `saneago-vigilancia` em `site/dados/` |
-| `site/saneago/motor.js` | regras (semestre exigível, situação, cobertura, banco), testadas com `node --test test/` |
+| `site/saneago/motor.js` | regras (semestre exigível, situação, cobertura, banco), testadas com `node --test` |
 | `site/saneago/leitor-pdf.js` | leitor do formulário semestral em PDF (pdf.js); a análise é pura e testada |
 | `site/saneago/completar-pdf.js` | aba Completar, cartão do PDF: conferência e gravação no banco |
 | `site/saneago/leitor-lab.js` | leitor das planilhas do laboratório (RLQA051): nomes, unidades, tipo de ponto e sugestão de sistema; testado |
 | `site/saneago/completar-lab.js` | aba Completar, cartão das planilhas: vínculo ponto → sistema e gravação no banco |
-| `site/saneago/analise.js` | agregação do BI e do relatório (níveis, filtros, conformidade, agrotóxicos, vigilância, hierarquia), testada com `node --test test/` |
+| `site/saneago/analise.js` | agregação do BI e do relatório (níveis, filtros, conformidade, agrotóxicos, vigilância, hierarquia), testada com `node --test` |
 | `site/saneago/bi.js` | a aba BI (D3) |
 | `site/saneago/mapas.js` | os três mapas (D3), usados pelo BI e pelo relatório |
-| `site/saneago/relatorio-dados.js` | conteúdo do relatório (números, séries, frases), testado com `node --test test/` |
+| `site/saneago/relatorio-dados.js` | conteúdo do relatório (números, séries, frases), testado com `node --test` |
 | `site/saneago/relatorio.js` | a aba Relatório: formulário, documento e CSV |
 | `site/saneago/geo/` | malha dos municípios de Goiás (IBGE) e microrregiões de saneamento (LC estadual nº 182/2023) |
 | `site/saneago/app.js` | a página |

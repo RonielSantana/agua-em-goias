@@ -15,8 +15,8 @@
 
   // ---------- frequência mínima de cada grupo (Portaria GM/MS nº 888/2021) ----------
   // "Demais parâmetros" (inorgânicas, orgânicas, agrotóxicos, organolépticos): 1 amostra semestral na saída do
-  // tratamento, em SAA (Anexo 13) e SAC (Anexo 15). Produtos secundários da desinfecção em SAA (Anexo 13): manancial
-  // superficial, bimestral na rede (todo semestre); subterrâneo, anual abaixo de 50 mil habitantes e semestral acima.
+  // tratamento (a captação não conta: ver presenca), em SAA (Anexo 13) e SAC (Anexo 15). Produtos secundários da
+  // desinfecção em SAA (Anexo 13): manancial superficial, bimestral na rede (todo semestre); subterrâneo, anual abaixo de 50 mil habitantes e semestral acima.
   // SAC não tem linha própria para eles no Anexo 15, então seguem os demais parâmetros (semestral).
   // Radioatividade (art. 37, § 7º, semestral) quase não é lançada no SISAGUA e fica fora da situação.
   const POP_PSD_ANUAL = 50000;
@@ -67,6 +67,9 @@
 
   // ---------- presença de dados ----------
   // Map forma → Map "ano/s" → { grupos: Set, registros, origens: Set, pontos: Set }
+  // "grupos" são os da água tratada (saída do tratamento e rede), os que contam para a frequência da Portaria;
+  // resultado só da captação (água bruta) mostra que houve envio, mas não cumpre o grupo.
+  const eCaptacao = (ponto) => /CAPTA/i.test(ponto || "");
   function presenca(registros, origemPadrao = "SISAGUA") {
     const m = new Map();
     for (const r of registros) {
@@ -76,7 +79,7 @@
       const k = `${r.ano}/${r.semestre}`;
       let p = f.get(k);
       if (!p) f.set(k, (p = { grupos: new Set(), registros: 0, origens: new Set(), pontos: new Set() }));
-      if (r.grupo) p.grupos.add(r.grupo);
+      if (r.grupo && !eCaptacao(r.ponto)) p.grupos.add(r.grupo);
       if (r.ponto) p.pontos.add(r.ponto);
       p.registros++;
       p.origens.add(r.origem ? r.origem.tipo || "PDF" : origemPadrao);
@@ -96,7 +99,7 @@
       const k = `${ano}/${s}`;
       let p = f.get(k);
       if (!p) f.set(k, (p = { grupos: new Set(), registros: 0, origens: new Set([origemPadrao]), pontos: new Set() }));
-      if (v[i.grupo]) p.grupos.add(v[i.grupo]);
+      if (v[i.grupo] && !eCaptacao(v[i.ponto])) p.grupos.add(v[i.grupo]);
       if (v[i.ponto]) p.pontos.add(v[i.ponto]);
       p.registros++;
     }

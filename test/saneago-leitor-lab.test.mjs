@@ -1,4 +1,4 @@
-// Testes do leitor das planilhas do laboratório (site/saneago/leitor-lab.js). Uso: node --test test/
+// Testes do leitor das planilhas do laboratório (site/saneago/leitor-lab.js). Uso: node --test
 // A planilha de teste é sintética: setores e descrições inventados, sem matrícula nem nome de pessoa.
 // Com LEITOR_LAB=<pasta de .json de linhas> e site/dados/ presentes, roda também o lote real.
 import { test } from "node:test";
