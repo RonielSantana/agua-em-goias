@@ -188,7 +188,12 @@
       <div class="cartao-cab"><div><h2>Montar o relatório</h2><p class="sub">Escolha o recorte e o nível de detalhe. O relatório sai nesta página; depois é só <b>Imprimir → Salvar como PDF</b>.</p></div></div>
       <div class="barra">
         <label class="campo">Abrangência<select id="rel-abr-nivel"></select></label>
-        <label class="campo busca">Qual<select id="rel-abr-unidade" disabled></select></label>
+        <div class="campo busca">Qual
+          <div class="qual">
+            <input id="rel-abr-busca" type="search" placeholder="Digite nome, município ou código" autocomplete="off" aria-label="Buscar na lista Qual" disabled>
+            <select id="rel-abr-unidade" aria-label="Qual" disabled></select>
+          </div>
+        </div>
         <label class="campo">Detalhar por<select id="rel-quebra"></select></label>
         <label class="campo">De<select id="rel-ano-ini"></select></label>
         <label class="campo">Até<select id="rel-ano-fim"></select></label>

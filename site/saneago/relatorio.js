@@ -28,19 +28,34 @@ const Rel = (() => {
     unidadesAbrangencia();
   }
   // Unidades do nível escolhido, tiradas do cadastro (sistema com o município ao lado, para achar fácil).
+  // R.unidades = [[chave, rótulo, texto de busca]]; o campo de busca filtra a lista enquanto se digita.
   function unidadesAbrangencia() {
-    const nv = $("rel-abr-nivel").value, sel = $("rel-abr-unidade"), ctx = contexto();
-    if (nv === "saneago") { sel.innerHTML = `<option value="">Todos os sistemas</option>`; sel.disabled = true; }
+    const nv = $("rel-abr-nivel").value, sel = $("rel-abr-unidade"), busca = $("rel-abr-busca"), ctx = contexto();
+    busca.value = "";
+    if (nv === "saneago") { R.unidades = []; sel.innerHTML = `<option value="">Todos os sistemas</option>`; sel.disabled = busca.disabled = true; }
     else {
       const m = new Map();
       for (const s of E.sistemas) {
         const [k, n] = A.unidade(nv, s.codigo, s.ibge, ctx);
-        if (!m.has(k)) m.set(k, nv === "sistema" ? `${n} — ${E.municipios.get(s.ibge) || s.ibge} (${k})` : n);
+        const mun = E.municipios.get(s.ibge) || s.ibge;
+        const u = m.get(k) || { rotulo: nv === "sistema" ? `${n} — ${mun} (${k})` : n, busca: new Set([n, k]) };
+        if (nv === "sistema") { u.busca.add(mun); s.etas.forEach((x) => u.busca.add(x)); }
+        m.set(k, u);
       }
-      opcoes(sel, [...m].sort((a, b) => a[1].localeCompare(b[1], "pt-BR")), sel.value);
-      sel.disabled = false;
+      R.unidades = [...m].map(([k, u]) => [k, u.rotulo, semAcento([...u.busca].join(" "))]).sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
+      sel.disabled = busca.disabled = false;
+      filtraUnidades();
     }
     niveisQuebra();
+  }
+  // Mostra só as unidades com todas as palavras digitadas (sem acento, em qualquer ordem). Mantém a escolhida se ela
+  // continua na lista; senão, escolhe a primeira. Sem nenhuma, a lista fica vazia e o relatório não é gerado.
+  function filtraUnidades() {
+    const sel = $("rel-abr-unidade"), termos = semAcento($("rel-abr-busca").value).split(/\s+/).filter(Boolean);
+    const lista = R.unidades.filter(([, , t]) => termos.every((x) => t.includes(x)));
+    if (!lista.length) { sel.innerHTML = `<option value="">Nenhum resultado para “${esc($("rel-abr-busca").value.trim())}”</option>`; return; }
+    opcoes(sel, lista.map(([k, r]) => [k, r]), sel.value);
+    sel.title = termos.length ? `${fmt(lista.length)} de ${fmt(R.unidades.length)}` : "";
   }
   // "Detalhar por": os níveis disponíveis, menos o da própria abrangência.
   function niveisQuebra() {
@@ -58,6 +73,8 @@ const Rel = (() => {
     opcoes($("rel-classe"), [["", "Todas as classes"], ...[...new Set(A.AGROTOXICOS.map((x) => x[1]))].sort().map((c) => [c, c])], "");
     opcoes($("rel-gquim"), [["", "Todos os grupos químicos"], ...[...new Set(A.AGROTOXICOS.map((x) => x[2]))].sort().map((c) => [c, c])], "");
     $("rel-abr-nivel").onchange = unidadesAbrangencia;
+    $("rel-abr-busca").addEventListener("input", filtraUnidades);
+    $("rel-abr-busca").addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "Enter") { e.preventDefault(); $("rel-abr-unidade").focus(); } });
     $("rel-quebra").onchange = () => { R.quebraEscolhida = true; };
     segmentado("rel-pontos", (v) => (R.pontos = v));
     segmentado("rel-dados", (v) => (R.dados = v));
@@ -118,6 +135,7 @@ const Rel = (() => {
   const fontes = () => [{ dados: E.semestral, origem: "SISAGUA" }, { dados: E.comp.valem, origem: "PDF" }];
   async function gera() {
     const op = opcoesDoFormulario();
+    if ($("rel-abr-nivel").value !== "saneago" && !op.foco.length) return msg("Nenhum item da lista Qual corresponde à busca. Ajuste o texto digitado.", "ruim");
     if (op.params.modo === "lista" && !op.params.lista.length) return msg("Escolha ao menos um parâmetro, ou mude para Todos.", "ruim");
     $("rel-gerar").disabled = true;
     msg(`<span class="ms gira">progress_activity</span> Montando o relatório…`);

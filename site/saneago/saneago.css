@@ -61,6 +61,11 @@ section { display: grid; gap: 16px; }
 .campo { display: grid; gap: 4px; font-size: 12px; color: var(--on-2); }
 .campo select, .campo input { height: 40px; padding: 0 12px; border: 1px solid var(--outline); border-radius: var(--r-sm); background: var(--surface); color: var(--on); font-size: 14px; }
 .campo.busca { flex: 1 1 220px; }
+.campo.busca:has(.qual) { flex: 2 1 340px; min-width: 0; }
+.qual { display: flex; gap: 8px; min-width: 0; }
+.qual input { flex: 0 1 180px; min-width: 120px; }
+.qual select { flex: 1 1 200px; width: 0; min-width: 0; }
+@media (max-width: 600px) { .qual { flex-wrap: wrap; } .qual input, .qual select { flex: 1 1 100%; } }
 .seg { display: inline-flex; border: 1px solid var(--outline); border-radius: 20px; overflow: hidden; height: 40px; }
 .seg button { border: 0; padding: 0 16px; background: var(--surface); cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--outline); }
