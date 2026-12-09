@@ -12,8 +12,10 @@ const Rel = (() => {
   // ---------- formulário ----------
   function abre() {
     if (!R.pronto) { montaControles(); R.pronto = true; }
-    else niveisAbrangencia(); // a hierarquia pode ter mudado na aba Banco
+    else recorte(); // a hierarquia pode ter mudado na aba Banco
   }
+  // o modo da bacia mudou no BI: refaz os seletores na próxima vez
+  function baciaMudou() { if (R.pronto) recorte(); }
   function opcoes(sel, lista, valor) { sel.innerHTML = lista.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(""); if (valor != null && lista.some(([v]) => String(v) === String(valor))) sel.value = valor; }
   function segmentado(id, aoMudar) {
     $(id).addEventListener("click", (e) => {
@@ -22,57 +24,57 @@ const Rel = (() => {
       aoMudar(b.dataset.v);
     });
   }
-  function niveisAbrangencia() {
-    const atual = $("rel-abr-nivel").value || "saneago";
-    opcoes($("rel-abr-nivel"), A.niveisDisponiveis(contexto()).map((n) => [n.id, n.id === "saneago" ? "Saneago inteira" : n.nome]), atual);
+  // Recorte em cascata (Bacia, Microrregião, Superintendência, Regional, Distrito, Escritório, Município: cada um em
+  // "Todas" ou numa escolha) e, por último, o sistema (todos ou um), com busca. R.esc = escolhas; R.cascata = resultado.
+  function recorte() {
+    R.cascata = desenhaCascata("rel-cascata", R.esc || {}, E.sistemas);
+    R.esc = R.cascata.escolhas;
     unidadesAbrangencia();
   }
-  // Unidades do nível escolhido, tiradas do cadastro (sistema com o município ao lado, para achar fácil).
-  // R.unidades = [[chave, rótulo, texto de busca]]; o campo de busca filtra a lista enquanto se digita.
+  // Sistemas que ficam no recorte (com o município ao lado, para achar fácil).
+  // R.unidades = [[código, rótulo, texto de busca]]; o campo de busca filtra a lista enquanto se digita.
   function unidadesAbrangencia() {
-    const nv = $("rel-abr-nivel").value, sel = $("rel-abr-unidade"), busca = $("rel-abr-busca"), ctx = contexto();
-    busca.value = "";
-    if (nv === "saneago") { R.unidades = []; sel.innerHTML = `<option value="">Todos os sistemas</option>`; sel.disabled = busca.disabled = true; }
-    else {
-      const m = new Map();
-      for (const s of E.sistemas) {
-        const [k, n] = A.unidade(nv, s.codigo, s.ibge, ctx);
-        const mun = E.municipios.get(s.ibge) || s.ibge;
-        const u = m.get(k) || { rotulo: nv === "sistema" ? `${n} — ${mun} (${k})` : n, busca: new Set([n, k]) };
-        if (nv === "sistema") { u.busca.add(mun); s.etas.forEach((x) => u.busca.add(x)); }
-        m.set(k, u);
-      }
-      R.unidades = [...m].map(([k, u]) => [k, u.rotulo, semAcento([...u.busca].join(" "))]).sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
-      sel.disabled = busca.disabled = false;
-      filtraUnidades();
-    }
+    R.unidades = R.cascata.sistemas.map((s) => {
+      const mun = E.municipios.get(s.ibge) || s.ibge;
+      return [s.codigo, `${s.nome} — ${mun} (${s.codigo})`, semAcento([s.nome, s.codigo, mun, ...s.etas].join(" ")).toLowerCase()];
+    }).sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
+    filtraUnidades();
+  }
+  // Sem texto: "Todos os sistemas" e a lista. Com texto: só os sistemas com todas as palavras (sem acento, em qualquer
+  // ordem); mantém o escolhido se ele continua na lista, senão o primeiro. Sem nenhum, o relatório não é gerado.
+  function filtraUnidades() {
+    const sel = $("rel-abr-unidade"), texto = $("rel-abr-busca").value.trim(), termos = semAcento(texto).toLowerCase().split(/\s+/).filter(Boolean);
+    const lista = R.unidades.filter(([, , t]) => termos.every((x) => t.includes(x)));
+    if (termos.length && !lista.length) { sel.innerHTML = `<option value="">Nenhum sistema com “${esc(texto)}” no recorte</option>`; R.semSistema = true; niveisQuebra(); return; }
+    R.semSistema = false;
+    // sem busca, vale a escolha feita na lista (ou "Todos"), não a que a busca escolheu sozinha
+    opcoes(sel, [...(termos.length ? [] : [["", `Todos os sistemas do recorte (${fmt(R.unidades.length)})`]]), ...lista.map(([k, r]) => [k, r])], termos.length ? sel.value : R.sistemaManual || "");
+    sel.title = termos.length ? `${fmt(lista.length)} de ${fmt(R.unidades.length)}` : "";
     niveisQuebra();
   }
-  // Mostra só as unidades com todas as palavras digitadas (sem acento, em qualquer ordem). Mantém a escolhida se ela
-  // continua na lista; senão, escolhe a primeira. Sem nenhuma, a lista fica vazia e o relatório não é gerado.
-  function filtraUnidades() {
-    const sel = $("rel-abr-unidade"), termos = semAcento($("rel-abr-busca").value).split(/\s+/).filter(Boolean);
-    const lista = R.unidades.filter(([, , t]) => termos.every((x) => t.includes(x)));
-    if (!lista.length) { sel.innerHTML = `<option value="">Nenhum resultado para “${esc($("rel-abr-busca").value.trim())}”</option>`; return; }
-    opcoes(sel, lista.map(([k, r]) => [k, r]), sel.value);
-    sel.title = termos.length ? `${fmt(lista.length)} de ${fmt(R.unidades.length)}` : "";
-  }
-  // "Detalhar por": os níveis disponíveis, menos o da própria abrangência.
+  // "Detalhar por": os níveis disponíveis, menos os já escolhidos no recorte.
   function niveisQuebra() {
-    const nv = $("rel-abr-nivel").value, atual = $("rel-quebra").value;
-    const lista = A.niveisDisponiveis(contexto()).filter((n) => n.id !== nv || n.id === "saneago").map((n) => [n.id, n.id === "saneago" ? "Sem detalhamento (só o total)" : n.nome]);
-    const padrao = nv === "saneago" ? "regiao" : nv === "sistema" ? "saneago" : nv === "municipio" ? "sistema" : "municipio";
+    const escolhidos = new Set(Object.keys(R.esc || {})), sist = !!$("rel-abr-unidade").value, atual = $("rel-quebra").value;
+    if (sist) escolhidos.add("sistema");
+    const lista = A.niveisDisponiveis(contexto()).filter((n) => !escolhidos.has(n.id)).map((n) => [n.id, n.id === "saneago" ? "Sem detalhamento (só o total)" : n.nome]);
+    const padrao = sist ? "saneago" : escolhidos.has("municipio") ? "sistema" : escolhidos.size ? "municipio" : "regiao";
     opcoes($("rel-quebra"), lista, lista.some(([v]) => v === atual) && R.quebraEscolhida ? atual : padrao);
   }
   function montaControles() {
-    niveisAbrangencia();
+    recorte();
     const anos = []; for (let a = 2014; a <= E.ultimo.ano; a++) anos.push(a);
     opcoes($("rel-ano-ini"), anos.map((a) => [a, a]), E.ultimo.ano - 9);
     opcoes($("rel-ano-fim"), anos.map((a) => [a, a]), E.ultimo.ano);
     opcoes($("rel-grupo"), M.GRUPOS.map((g) => [g, g]), M.GRUPOS[0]);
     opcoes($("rel-classe"), [["", "Todas as classes"], ...[...new Set(A.AGROTOXICOS.map((x) => x[1]))].sort().map((c) => [c, c])], "");
     opcoes($("rel-gquim"), [["", "Todos os grupos químicos"], ...[...new Set(A.AGROTOXICOS.map((x) => x[2]))].sort().map((c) => [c, c])], "");
-    $("rel-abr-nivel").onchange = unidadesAbrangencia;
+    $("rel-cascata").onchange = (e) => {
+      const sel = e.target;
+      if (sel.dataset.modo != null) { E.baciaModo = sel.value; if (window.BI?.estado) BI.estado.sujo = true; }
+      else if (sel.dataset.nivel) { if (sel.value) R.esc[sel.dataset.nivel] = sel.value; else delete R.esc[sel.dataset.nivel]; }
+      recorte();
+    };
+    $("rel-abr-unidade").addEventListener("change", () => { R.sistemaManual = $("rel-abr-unidade").value; niveisQuebra(); });
     $("rel-abr-busca").addEventListener("input", filtraUnidades);
     $("rel-abr-busca").addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "Enter") { e.preventDefault(); $("rel-abr-unidade").focus(); } });
     $("rel-quebra").onchange = () => { R.quebraEscolhida = true; };
@@ -108,18 +110,26 @@ const Rel = (() => {
     $("rel-chips").innerHTML = [...R.params].map(([k, n]) => `<span class="chip">${esc(n)}<button data-k="${esc(k)}" title="Tirar"><span class="ms">close</span></button></span>`).join("");
   }
   function opcoesDoFormulario() {
-    const nv = $("rel-abr-nivel").value, sel = $("rel-abr-unidade");
+    const sel = $("rel-abr-unidade");
     let anoIni = +$("rel-ano-ini").value, anoFim = +$("rel-ano-fim").value;
     if (anoIni > anoFim) [anoIni, anoFim] = [anoFim, anoIni];
-    const nomeUnid = nv === "sistema" ? (E.sistemas.find((s) => s.codigo === sel.value)?.nome || sel.value) : sel.selectedOptions[0]?.textContent;
+    const sist = sel.value ? [{ nivel: "sistema", chave: sel.value, nome: E.sistemas.find((s) => s.codigo === sel.value)?.nome || sel.value }] : [];
     return {
-      foco: nv === "saneago" || !sel.value ? [] : [{ nivel: nv, chave: sel.value, nome: nomeUnid }],
+      foco: [...R.cascata.foco, ...sist], baciaModo: E.baciaModo,
       quebra: $("rel-quebra").value, anoIni, anoFim, pontos: R.pontos, origem: $("rel-origem").value, dados: R.dados,
       vigilancia: $("rel-vig").checked, mapas: [...$("rel-mapas").querySelectorAll("input:checked")].map((i) => i.value),
       params: { modo: R.pmodo, grupo: $("rel-grupo").value, classe: $("rel-classe").value, grupoQuimico: $("rel-gquim").value, lista: [...R.params.keys()], nomes: [...R.params.values()] },
     };
   }
   const msg = (t, classe = "") => { $("rel-msg").className = `sub ${classe}`; $("rel-msg").innerHTML = t; };
+
+  // Como a bacia foi definida (parágrafo de fontes do relatório).
+  function baciaTexto(modo) {
+    const base = "Bacias são as 11 Unidades de Planejamento e Gestão de Recursos Hídricos (UPGRHs) do Plano Estadual de Recursos Hídricos de Goiás (SEMAD).";
+    if (modo === "sede") return `${base} Cada sistema fica na bacia da sede do seu município.`;
+    if (modo === "toca") return `${base} Cada sistema conta em todas as bacias em que o seu município tem área (ao menos 1% do território); por isso, a soma das bacias pode passar do total.`;
+    return `${base} Cada sistema fica na bacia dos seus pontos de captação cadastrados no SISAGUA (ano mais recente com coordenada). Pontos a mais de ${E.bacias?.raioKm ?? 20} km do município foram descartados; ponto fora de todas as bacias ficou com a mais próxima até essa distância. Sistema sem ponto válido ficou com a bacia da sede do município. Sistema com captação em mais de uma bacia conta em cada uma; por isso, a soma das bacias pode passar do total.`;
+  }
 
   // ---------- geração ----------
   async function carregaGeo() {
@@ -133,9 +143,11 @@ const Rel = (() => {
     if (window.BI?.estado && !BI.estado.vig) BI.estado.vig = R.vig; // o BI aproveita
   }
   const fontes = () => [{ dados: E.semestral, origem: "SISAGUA" }, { dados: E.comp.valem, origem: "PDF" }];
+  // contexto com o modo de bacia escolhido na geração: trocar o modo depois (aqui ou no BI) não muda o relatório nem o CSV
+  const ctxDe = (op) => ({ ...contexto(), baciaModo: op.baciaModo });
   async function gera() {
     const op = opcoesDoFormulario();
-    if ($("rel-abr-nivel").value !== "saneago" && !op.foco.length) return msg("Nenhum item da lista Qual corresponde à busca. Ajuste o texto digitado.", "ruim");
+    if (R.semSistema) return msg("Nenhum sistema do recorte corresponde à busca. Ajuste o texto digitado ou apague a busca.", "ruim");
     if (op.params.modo === "lista" && !op.params.lista.length) return msg("Escolha ao menos um parâmetro, ou mude para Todos.", "ruim");
     $("rel-gerar").disabled = true;
     msg(`<span class="ms gira">progress_activity</span> Montando o relatório…`);
@@ -144,7 +156,7 @@ const Rel = (() => {
       if (op.mapas.length) await carregaGeo();
       if (op.vigilancia) await carregaVig().catch((e) => { console.error(e); op.vigilancia = false; });
       const t0 = performance.now();
-      const rel = D.monta(op, { fontes: fontes(), vig: op.vigilancia ? R.vig : null, ctx: contexto(), sistemas: E.sistemas, pres: E.pres, ultimo: E.ultimo, ultimoAnoCadastro: E.ultimoAnoCadastro, atualizado: E.atualizado, hoje: new Date() });
+      const rel = D.monta(op, { fontes: fontes(), vig: op.vigilancia ? R.vig : null, ctx: ctxDe(op), sistemas: E.sistemas, pres: E.pres, ultimo: E.ultimo, ultimoAnoCadastro: E.ultimoAnoCadastro, atualizado: E.atualizado, hoje: new Date() });
       R.rel = rel;
       $("rel-doc").innerHTML = documento(rel);
       const e = rel.estimativa;
@@ -162,13 +174,13 @@ const Rel = (() => {
   // Todos os resultados do recorte, um por linha (é o anexo quando a listagem não cabe no relatório).
   function csvTodos() {
     const rel = R.rel; if (!rel) return;
-    const ctx = contexto(), n = (x) => (x == null ? "" : String(x).replace(".", ","));
+    const ctx = ctxDe(rel.op), n = (x) => (x == null ? "" : String(x).replace(".", ","));
     const cab = ["Ano", "Semestre", "Data da coleta", "Código do sistema", "Sistema", "Código IBGE", "Município", `${nomeNivel(rel.quebra)}`, "Ponto", "Grupo", "Parâmetro", "Classe de agrotóxico", "Resultado", "VMP", "Unidade", "Situação", "Resultado/VMP", "Provável erro de lançamento", "Origem"];
     const linhas = [];
     for (const { r, origem } of A.registros(fontes())) {
       if (!A.passa(r, origem, rel.f, ctx)) continue;
       const ibge = A.ibgeDe(r, ctx), s = ctx.sistemas.get(r.forma), aval = A.avalia(r.resultado, r.vmp), razao = r.vmp && aval !== "abaixoLD" ? r.resultado / r.vmp : null;
-      linhas.push([r.ano, r.semestre, String(r.data || "").slice(0, 10), r.forma, s?.nome || "", ibge, E.municipios.get(ibge) || "", A.unidade(rel.quebra, r.forma, ibge, ctx)[1], r.ponto, r.grupo, r.parametro, A.agrotoxico(r.parametro)?.classe || "",
+      linhas.push([r.ano, r.semestre, String(r.data || "").slice(0, 10), r.forma, s?.nome || "", ibge, E.municipios.get(ibge) || "", A.unidades(rel.quebra, r.forma, ibge, ctx).map((u) => u[1]).join(" / "), r.ponto, r.grupo, r.parametro, A.agrotoxico(r.parametro)?.classe || "",
         n(r.resultado), n(r.vmp), r.unidade || "", SITUACAO[aval], razao == null ? "" : razao.toFixed(3).replace(".", ","), aval === "fora" && A.suspeito(razao) ? "sim" : "", r.origem?.tipo || origem]);
     }
     baixa(new Blob([M.csv([cab, ...linhas])], { type: "text/csv;charset=utf-8" }), `resultados-semestral-${slug(rel.abrangencia.curto)}-${rel.op.anoIni}-${rel.op.anoFim}.csv`);
@@ -198,6 +210,7 @@ const Rel = (() => {
         `Controle semestral e vigilância do SISAGUA, publicados no portal de dados abertos do Ministério da Saúde, na versão baixada em ${rel.atualizado ? new Date(rel.atualizado).toLocaleDateString("pt-BR") : "—"}. Sistemas da Saneago pelo cadastro do SISAGUA de ${E.ultimoAnoCadastro}.`,
         nPdf ? `Este navegador tem ${fmt(nPdf)} resultados do complemento (formulário semestral do SISAGUA em PDF e planilhas do laboratório). Eles só valem para os semestres que não estão no SISAGUA e aparecem com a origem "PDF" ou "Laboratório".` : "Não há complemento neste navegador: todos os resultados vêm do SISAGUA.",
         `Regiões são as Microrregiões de Saneamento Básico (Lei Complementar estadual nº 182/2023). O escritório regional é o informado no SISAGUA${Object.keys(E.banco.hierarquia || {}).length ? "; superintendência, regional e distrito vêm da planilha importada na aba Banco" : ""}.`,
+        ...(op.quebra === "bacia" || op.foco.some((t) => t.nivel === "bacia") ? [baciaTexto(op.baciaModo)] : []),
       ]) +
       `<h3>Regras</h3>` + paragrafos([
         "O VMP é o valor máximo permitido que vem em cada registro do SISAGUA (Portaria GM/MS nº 888/2021). Um resultado fica acima do VMP quando é maior que ele.",
@@ -235,7 +248,7 @@ const Rel = (() => {
       const r = nvMapa === rel.quebra ? rel.agregado : A.agrega(fontes(), rel.f, nvMapa, contexto());
       corpo += sec("r-mapas", "Mapas", `<p>Os mapas usam os resultados avaliados do recorte, por ${esc(nomeNivel(nvMapa).toLowerCase())}.</p>` +
         op.mapas.map((modo, i) => {
-          const m = Mapas.desenha({ geo: R.geo, r, nivel: nvMapa, modo, foco: rel.f.foco, ctx: contexto(), msb: E.msb, id: `rel-m${i}`, interativo: false });
+          const m = Mapas.desenha({ geo: R.geo, r, nivel: nvMapa, modo, foco: rel.f.foco, ctx: ctxDe(rel.op), msb: E.msb, id: `rel-m${i}`, interativo: false });
           return `<figure class="figura-mapa"><figcaption><b>Mapa ${i + 1}. ${m.titulo}</b><span>${esc(m.sub)}</span></figcaption><div class="mapa-doc"><div class="mapa">${m.svg}</div><div class="mapa-legenda">${m.legenda}</div></div></figure>`;
         }).join(""));
     }
@@ -289,6 +302,7 @@ const Rel = (() => {
         ["Semestral exigível", "Semestre já encerrado de um sistema que estava no cadastro da Saneago naquele ano."],
         ["Completo, incompleto, ausente", `Semestre que cumpre a frequência mínima de cada grupo (Portaria GM/MS nº 888/2021) na água tratada, com algum grupo exigido faltando ou sem nenhum resultado.`],
         ["MSB", "Microrregião de Saneamento Básico (Oeste, Centro e Leste), da LC estadual nº 182/2023."],
+        ["UPGRH", "Unidade de Planejamento e Gestão de Recursos Hídricos: as 11 bacias do Plano Estadual de Recursos Hídricos de Goiás (SEMAD)."],
         ["⚠", `Resultado com ${A.SUSPEITO} vezes o VMP ou mais, provável erro de lançamento.`],
       ].map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join("") + `</dl>`);
 
@@ -339,6 +353,6 @@ const Rel = (() => {
     return `<div class="serie-doc">${g}<span class="nota-doc">Barras: resultados avaliados por semestre. Linha vermelha: taxa acima do VMP (eixo da direita)${taxaMax ? "" : ", em 0% o período todo"}.</span></div>`;
   }
 
-  return { abre, gera, estado: R };
+  return { abre, gera, baciaMudou, estado: R };
 })();
 window.Rel = Rel;

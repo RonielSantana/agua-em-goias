@@ -103,13 +103,48 @@ const E = {
   presSisagua: new Map(), banco: M.novoBanco(), comp: { valem: [], jaNoSisagua: [] }, pres: new Map(), presComp: new Map(),
   janela: guarda.ler("saneago-janela", "10"), agrupar: "municipio", mostrar: "todos", tipo: "", busca: "",
   fechados: new Set(), linhas: [],
-  semestral: null, msb: {}, cob10: null,
+  semestral: null, msb: {}, cob10: null, bacias: null, baciaModo: "captacao",
 };
 // Contexto para a análise (analise.js): sistemas, municípios, microrregiões e hierarquia importada.
 function contexto() {
   if (!E.ctx) E.ctx = { sistemas: new Map(E.sistemas.map((s) => [s.codigo, s])), municipios: E.municipios, msb: E.msb, hierarquia: {} };
   E.ctx.hierarquia = E.banco.hierarquia || {};
+  E.ctx.bacias = E.bacias; E.ctx.baciaModo = E.baciaModo;
   return E.ctx;
+}
+// Bacias (UPGRHs): limites, bacia de cada município (geo/bacias.json) e de cada sistema pela captação
+// (geo/bacias-sistemas.json). Sem os arquivos, o nível Bacia some.
+async function carregaBacias() {
+  try {
+    const [b, s] = await Promise.all(["geo/bacias.json", "geo/bacias-sistemas.json"].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.json(); })));
+    E.bacias = { nomes: Object.fromEntries(b.bacias.map((x) => [x.id, x.nome])), lista: b.bacias, municipios: b.municipios, sistemas: s.sistemas, geo: b.geo, raioKm: s.raioKm };
+  } catch (e) { console.error(e); E.bacias = null; }
+}
+
+// ---------- seletores em cascata (BI e relatório) ----------
+// Bacia, Microrregião, Superintendência, Regional, Distrito, Escritório e Município: cada um começa em "Todas/Todos"
+// e lista só o que fica dentro das escolhas anteriores (Analise.cascata). Níveis da hierarquia só com ela importada.
+const CASCATA = [["bacia", "Bacia (UPGRH)", "Todas"], ["regiao", "Microrregião", "Todas"], ["superintendencia", "Superintendência", "Todas"],
+  ["regional", "Regional", "Todas"], ["distrito", "Distrito", "Todos"], ["escritorio", "Escritório (SISAGUA)", "Todos"], ["municipio", "Município", "Todos"]];
+const NIVEIS_CASCATA = new Set(CASCATA.map((x) => x[0]));
+function cascataNiveis() {
+  const ok = new Set(Analise.niveisDisponiveis(contexto()).map((n) => n.id));
+  return CASCATA.filter(([id]) => ok.has(id)).map(([id]) => id);
+}
+// Desenha os seletores em #id e devolve o resultado de Analise.cascata (opções, escolhas válidas, foco, sistemas).
+function desenhaCascata(id, escolhas, sistemas) {
+  const ctx = contexto(), niveis = cascataNiveis(), c = Analise.cascata(niveis, escolhas, sistemas, ctx);
+  const html = niveis.map((nv) => {
+    const [, rot, todas] = CASCATA.find((x) => x[0] === nv), ops = c.opcoes[nv];
+    const sel = `<label class="campo"><span>${rot}</span><select data-nivel="${nv}"><option value="">${todas} (${fmt(ops.length)})</option>${ops.map(([k, n]) => `<option value="${esc(k)}"${c.escolhas[nv] === k ? " selected" : ""}>${esc(nv === "bacia" ? n.replace(/^Bacia /, "") : n)}</option>`).join("")}</select></label>`;
+    if (nv !== "bacia") return sel;
+    return sel + `<label class="campo"><span>Bacia definida pela</span><select data-modo title="Captação: a bacia dos pontos de captação de cada sistema (sem ponto válido, a da sede). Sede: a bacia em que fica a sede do município. Território: todas as bacias em que o município tem área (um município pode contar em mais de uma).">${Analise.MODOS_BACIA.map(([v, t]) => `<option value="${v}"${E.baciaModo === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+  }).join("");
+  const ativo = document.activeElement, dentro = ativo && $(id).contains(ativo) ? (ativo.dataset.nivel ? `[data-nivel="${ativo.dataset.nivel}"]` : ativo.matches("[data-modo]") ? "[data-modo]" : null) : null;
+  $(id).innerHTML = html;
+  $(id).hidden = !niveis.length;
+  if (dentro) $(id).querySelector(`select${dentro}`)?.focus();
+  return c;
 }
 // Cobertura de 10 anos de cada sistema (para o BI), refeita quando o banco muda.
 function cobertura10() {
@@ -447,6 +482,7 @@ function eventos() {
     E.semestral = sem.registros;
     E.presSisagua = M.presencaDePacote(sem.registros);
     try { E.msb = (await (await fetch("geo/microrregioes.json")).json()).municipios; } catch { E.msb = {}; }
+    await carregaBacias();
     if (banco) { const v = M.validaBanco(banco); if (v.ok) E.banco = v.banco; }
     recalculaBanco();
     $("carregando").hidden = true;

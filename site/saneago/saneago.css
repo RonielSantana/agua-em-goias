@@ -164,6 +164,9 @@ section { display: grid; gap: 16px; }
 .mapa .mun.sem { fill: var(--surface-3); }
 .mapa .contorno { fill: none; stroke: var(--outline); stroke-width: 1; }
 .mapa .msb { fill: none; stroke: var(--on-2); stroke-width: 1.6; stroke-dasharray: 4 3; pointer-events: none; }
+.mapa .bacia { fill: none; stroke: #1f6fb2; stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
+.mapa .rotulo-bacia { font: 600 11px var(--font); fill: #1f6fb2; text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; pointer-events: none; }
+.barra.cascata .campo select { max-width: 260px; }
 .mapa .simbolo { stroke: var(--surface); stroke-width: 1; fill-opacity: .9; cursor: pointer; }
 .mapa .simbolo:hover, .mapa .mun.dado:hover { stroke: var(--on); stroke-width: 2; }
 .mapa .mun.dado { cursor: pointer; }

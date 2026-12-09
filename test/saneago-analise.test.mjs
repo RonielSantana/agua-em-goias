@@ -193,3 +193,55 @@ test("tabela de parâmetros de um sistema: VMP mais recente, contagens, maior e 
   assert.equal(n.max.resultado, 12); assert.equal(n.ultimo.aval, "abaixoLD"); assert.equal(n.ultimo.data, "2024-09-01");
   assert.equal(as.vmp, 0.01); assert.equal(as.fora, 0); assert.equal(as.avaliados, 2); assert.equal(as.taxa, 0);
 });
+
+// ---------- bacias (UPGRHs) e seletores em cascata ----------
+const ctxBacia = (modo) => ({
+  sistemas: new Map([["S1", { codigo: "S1", ibge: "520010" }], ["S2", { codigo: "S2", ibge: "520010" }], ["S3", { codigo: "S3", ibge: "520020" }]]),
+  municipios: new Map([["520010", "Alfa"], ["520020", "Beta"]]), msb: { 520010: "Centro", 520020: "Oeste" }, hierarquia: {},
+  bacias: { nomes: { MP: "Rio Meia Ponte", TB: "Rio dos Bois" }, municipios: { 520010: { sede: "MP", toca: [["MP", 70], ["TB", 30]] }, 520020: { sede: "TB", toca: [["TB", 100]] } },
+    sistemas: { S1: { bacias: ["TB", "MP"] } } },
+  baciaModo: modo,
+});
+
+test("bacia: pela captação, pela sede ou pelo território do município", () => {
+  const cap = ctxBacia("captacao");
+  assert.deepEqual(A.unidades("bacia", "S1", null, cap).map((x) => x[0]), ["TB", "MP"]); // captação em duas bacias
+  assert.deepEqual(A.unidades("bacia", "S2", null, cap).map((x) => x[0]), ["MP"]); // sem ponto: sede do município
+  assert.equal(A.unidade("bacia", "S1", null, cap)[1], "Bacia Rio dos Bois");
+  assert.deepEqual(A.unidades("bacia", "S1", null, ctxBacia("sede")).map((x) => x[0]), ["MP"]);
+  assert.deepEqual(A.unidades("bacia", "S2", null, ctxBacia("toca")).map((x) => x[0]), ["MP", "TB"]);
+  assert.ok(!A.niveisDisponiveis({ hierarquia: {} }).some((n) => n.id === "bacia")); // sem os arquivos, o nível some
+  assert.ok(A.niveisDisponiveis(cap).some((n) => n.id === "bacia"));
+});
+
+test("bacia: o foco vale para qualquer bacia do sistema e a agregação conta em cada uma", () => {
+  const ctx = ctxBacia("captacao");
+  assert.ok(A.noFoco([{ nivel: "bacia", chave: "MP" }], "S1", "520010", ctx));
+  assert.ok(!A.noFoco([{ nivel: "bacia", chave: "MP" }], "S3", "520020", ctx));
+  const reg = (forma, ibge, resultado) => ({ forma, ibge, ano: 2024, semestre: 1, ponto: "SAÍDA DO TRATAMENTO", parametro: "Nitrato", grupo: "Inorgânicos", resultado, vmp: 10 });
+  const dados = [reg("S1", "520010", 12), reg("S2", "520010", 1), reg("S3", "520020", 1)];
+  const r = A.agrega([{ dados, origem: "SISAGUA" }], { pontos: "tratada" }, "bacia", ctx);
+  assert.equal(r.total.avaliados, 3);
+  assert.equal(r.unidades.get("MP").est.avaliados, 2); // S1 e S2
+  assert.equal(r.unidades.get("TB").est.avaliados, 2); // S1 e S3
+  assert.equal(r.unidades.get("TB").est.fora, 1);
+  assert.equal(r.foras[0].unidadeNome, "Bacia Rio dos Bois / Bacia Rio Meia Ponte");
+  const so = A.agrega([{ dados, origem: "SISAGUA" }], { pontos: "tratada", foco: [{ nivel: "bacia", chave: "MP" }] }, "sistema", ctx);
+  assert.deepEqual([...so.sistemas.keys()].sort(), ["S1", "S2"]);
+});
+
+test("cascata: cada seletor lista só o que está dentro das escolhas anteriores", () => {
+  const ctx = ctxBacia("captacao"), sist = [...ctx.sistemas.values()];
+  const livre = A.cascata(["bacia", "regiao", "municipio"], {}, sist, ctx);
+  assert.deepEqual(livre.opcoes.bacia.map((x) => x[0]), ["TB", "MP"].sort((a, b) => ctx.bacias.nomes[a].localeCompare(ctx.bacias.nomes[b])));
+  assert.equal(livre.opcoes.municipio.length, 2);
+  assert.deepEqual(livre.foco, []);
+  const meia = A.cascata(["bacia", "regiao", "municipio"], { bacia: "MP" }, sist, ctx);
+  assert.deepEqual(meia.opcoes.regiao.map((x) => x[0]), ["Centro"]);
+  assert.deepEqual(meia.opcoes.municipio.map((x) => x[1]), ["Alfa"]);
+  assert.deepEqual(meia.foco, [{ nivel: "bacia", chave: "MP", nome: "Bacia Rio Meia Ponte" }]);
+  // escolha que deixou de caber (Beta não está na Meia Ponte) sai do recorte
+  const fora = A.cascata(["bacia", "regiao", "municipio"], { bacia: "MP", municipio: "520020" }, sist, ctx);
+  assert.deepEqual(fora.escolhas, { bacia: "MP" });
+  assert.deepEqual(fora.sistemas.map((s) => s.codigo), ["S1", "S2"]);
+});

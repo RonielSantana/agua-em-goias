@@ -22,6 +22,9 @@ Rascunho de desenho, 04/12/2026. Área nova do site (`site/saneago/`), atrás da
 - Superintendência, regional e distrito não estão no SISAGUA: entram depois, por planilha do usuário.
 - Região = Microrregião de Saneamento Básico (LC estadual nº 182/2023): Oeste (88 municípios), Centro (88) e Leste (70).
   A tabela município → microrregião sai dos anexos da lei e fica no repositório (dado público).
+- Bacia = as 11 Unidades de Planejamento e Gestão de Recursos Hídricos (UPGRHs) do Plano Estadual de Recursos
+  Hídricos de Goiás (PERH-GO, SEMAD). Os limites vêm do GeoDados.gdb do plano (link "Geodados" em
+  goias.gov.br/meioambiente/srh/gepac/planos-de-recursos-hidricos); o .gdb não fica no repositório.
 
 ## Peças
 
@@ -35,6 +38,12 @@ Rascunho de desenho, 04/12/2026. Área nova do site (`site/saneago/`), atrás da
   `saneago-semestral.json` e `saneago-vigilancia.json`. São cifrados como os demais.
 - `site/saneago/geo/` (estático, público): malha dos municípios de Goiás do IBGE simplificada (TopoJSON)
   e `microrregioes.json` (município → MSB).
+- `site/saneago/geo/bacias.json` (estático, público, gerado uma vez por `scripts/bacias-geo.py` a partir do .gdb):
+  contorno simplificado das 11 UPGRHs, a bacia da sede de cada município (setor urbano do distrito-sede, Censo) e as
+  bacias em que ele tem ao menos 1% do território.
+- `site/saneago/geo/bacias-sistemas.json` (gerado por `scripts/bacias-captacao.mjs`, que baixa da API os pontos de
+  captação dos municípios com sistema da Saneago): a bacia de cada sistema pela captação. Guarda só a bacia, o ano e o
+  número de pontos; as coordenadas não ficam no arquivo. Não roda no workflow: rodar de novo quando o cadastro mudar.
 
 ### B. Regras
 
@@ -151,6 +160,26 @@ Rascunho de desenho, 04/12/2026. Área nova do site (`site/saneago/`), atrás da
    semestre que já está no SISAGUA não é gravado; mudar só o tipo não confirma a sugestão de sistema; bloco sem
    número do ponto ou sem data fica de fora com aviso; "0.001" não vira milhar; a origem vinda do banco importado
    é escapada no BI e nas Lacunas. Fica: o banco importado vence os vínculos locais do mesmo ponto.
+
+5. **Bacias e recorte em cascata** (pedido de 2026-12-09). Feito: nível "Bacia hidrográfica" no BI e no relatório
+   e uma linha de seletores em cascata (Bacia, Microrregião, Superintendência, Regional, Distrito, Escritório,
+   Município), cada um começando em "Todas/Todos" e listando só o que fica dentro das escolhas anteriores
+   (`Analise.cascata`). No BI, a cascata espelha a trilha (escolher num seletor é o mesmo que clicar na unidade); no
+   relatório, ela substitui "Abrangência/Qual", com o sistema por último (todos ou um, com busca). Bacia do sistema
+   (escolha do usuário): pela captação, por padrão, ou, para olhar a cidade, pela sede do município ou por todas as
+   bacias que o município toca. No cartão do sistema a bacia é sempre a da captação. Regras da captação: ponto a mais
+   de 20 km do município sai (coordenada trocada ou de outro lugar); coordenada redonda (−16, −50) sai; ponto fora de
+   todas as bacias fica com a mais próxima até 20 km; vale o ano mais recente com coordenada; sistema com pontos em
+   duas bacias conta nas duas, e por isso a soma das bacias pode passar do total (o relatório avisa). Resultado em
+   2026-12-09: de 644 sistemas, 535 pela captação, 7 pela bacia mais próxima e 102 sem ponto válido (ficam com a da
+   sede); 12 com captação em mais de uma bacia; 35 com a bacia principal diferente da bacia da sede. O mapa mostra o
+   contorno e o nome das bacias quando o agrupamento ou o recorte é por bacia. Depois da revisão independente:
+   sistemas, população, cobertura e as tabelas parâmetro × unidade e grupo × unidade também contam o sistema em cada
+   bacia, mas o total de cobertura conta uma vez; o relatório e o CSV guardam o modo de bacia da geração; o passo
+   novo da cascata entra antes do sistema na trilha; clique em unidade fora do cadastro é ignorado; a busca de
+   sistema do relatório não deixa escolha ao ser apagada; o foco do teclado volta ao seletor; no script, município
+   com página sem resposta conta como falha (o cache só é gravado completo), ponto sem ano conta como o mais antigo e
+   longitude ou latitude sem sinal é corrigida.
 
 As fases 2 e 3 podem andar em paralelo depois da 1.
 

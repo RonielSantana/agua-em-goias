@@ -93,7 +93,9 @@ Página separada do painel, com a mesma senha, para o controle semestral dos sis
 | `site/saneago/mapas.js` | os três mapas (D3), usados pelo BI e pelo relatório |
 | `site/saneago/relatorio-dados.js` | conteúdo do relatório (números, séries, frases), testado com `node --test` |
 | `site/saneago/relatorio.js` | a aba Relatório: formulário, documento e CSV |
-| `site/saneago/geo/` | malha dos municípios de Goiás (IBGE) e microrregiões de saneamento (LC estadual nº 182/2023) |
+| `site/saneago/geo/` | malha dos municípios de Goiás (IBGE), microrregiões de saneamento (LC estadual nº 182/2023) e bacias (UPGRHs do PERH-GO) |
+| `scripts/bacias-geo.py` | gera `site/saneago/geo/bacias.json` a partir do GeoDados.gdb do PERH-GO (uma vez; precisa de pyogrio e shapely) |
+| `scripts/bacias-captacao.mjs` | gera `site/saneago/geo/bacias-sistemas.json`: bacia de cada sistema pelos pontos de captação do SISAGUA (rodar quando o cadastro mudar) |
 | `site/saneago/app.js` | a página |
 
 Rodar no computador: `node scripts/atualizar.mjs` (ou alguns municípios), `node scripts/saneago.mjs` e

@@ -112,3 +112,18 @@ test("relatório com os dados reais: Saneago por região cabe e é coerente com 
   assert.equal(todos.listar, false); // Saneago inteira não cabe listada
   assert.equal(todos.estimativa.listagemNoCsv, true);
 });
+
+test("relatório por bacia: sistema com captação em duas bacias conta em cada uma, mas uma vez no total", () => {
+  const cb = { ...ctx, baciaModo: "captacao", bacias: { nomes: { MP: "Rio Meia Ponte", TB: "Rio dos Bois" },
+    municipios: { 520110: { sede: "TB", toca: [["TB", 100]] }, 520870: { sede: "MP", toca: [["MP", 100]] } },
+    sistemas: { S520870000002: { bacias: ["MP", "TB"] } } } };
+  const r = R.monta(op({ quebra: "bacia" }), dados({ ctx: cb }));
+  const uni = new Map(r.cobertura.unidades.map((u) => [u.chave, u]));
+  assert.equal(uni.get("TB").sistemas, 2); // ETA A (sede) e ETA G (captação)
+  assert.equal(uni.get("MP").sistemas, 2); // ETA G e a UTA sem dado (sede)
+  assert.equal(r.cobertura.sistemas, 3);
+  const soma = r.cobertura.unidades.reduce((a, u) => a + u.cob.exigiveis, 0);
+  assert.ok(soma > r.cobertura.total.exigiveis);
+  const ferro = r.params.find((p) => p.nome === "Ferro");
+  assert.deepEqual(ferro.porUnidade.map((u) => u.chave).sort(), ["MP", "TB"]);
+});

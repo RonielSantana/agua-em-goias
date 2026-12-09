@@ -66,6 +66,7 @@
   // ---------- níveis de agrupamento ----------
   const NIVEIS = [
     { id: "saneago", nome: "Saneago" },
+    { id: "bacia", nome: "Bacia hidrográfica", bacia: true },
     { id: "superintendencia", nome: "Superintendência", hierarquia: true },
     { id: "regional", nome: "Regional", hierarquia: true },
     { id: "regiao", nome: "Região (Microrregião de Saneamento)" },
@@ -75,12 +76,43 @@
     { id: "sistema", nome: "Sistema" },
   ];
   const SEM = "(não informado)";
-  // ctx = { sistemas: Map codigo→sistema, municipios: Map ibge→nome, msb: {ibge→"Oeste"|...}, hierarquia: {codigo→{...}} }
+  // Bacia (UPGRH do PERH-GO). ctx.bacias = { nomes: {id→nome}, municipios: {ibge→{sede, toca:[[id, %]]}},
+  // sistemas: {codigo→{bacias:[id...]}} } e ctx.baciaModo:
+  //   "captacao" (padrão): as bacias dos pontos de captação do sistema; sem ponto válido, a da sede do município;
+  //   "sede": a bacia da sede do município; "toca": todas as bacias em que o município tem território.
+  // Sistema e município podem ficar em mais de uma bacia: unidades() devolve todas, unidade() só a primeira.
+  const MODOS_BACIA = [["captacao", "Captação da ETA"], ["sede", "Sede do município"], ["toca", "Território do município"]];
+  const nomeBacia = (id, ctx) => `Bacia ${ctx.bacias?.nomes?.[id] || id}`;
+  const cacheBacias = new WeakMap(); // ctx.bacias → Map(modo|código|ibge → lista)
+  function bacias(codigo, ib, ctx) {
+    const b = ctx.bacias, modo = ctx.baciaModo || "captacao";
+    if (!b) return [[SEM, SEM]];
+    let cache = cacheBacias.get(b); if (!cache) cacheBacias.set(b, (cache = new Map()));
+    const k = `${modo}|${codigo}|${ib}`;
+    let r = cache.get(k);
+    if (!r) cache.set(k, (r = baciasSem(codigo, ib, ctx, b, modo)));
+    return r;
+  }
+  function baciasSem(codigo, ib, ctx, b, modo) {
+    const mun = b.municipios?.[ib];
+    let ids = [];
+    if (modo === "toca") ids = (mun?.toca || []).map((x) => x[0]);
+    else if (modo === "captacao" && codigo && b.sistemas?.[codigo]?.bacias?.length) ids = b.sistemas[codigo].bacias;
+    if (!ids.length && mun?.sede) ids = [mun.sede];
+    return ids.length ? ids.map((id) => [id, nomeBacia(id, ctx)]) : [[SEM, SEM]];
+  }
+  // ctx = { sistemas: Map codigo→sistema, municipios: Map ibge→nome, msb: {ibge→"Oeste"|...}, hierarquia: {codigo→{...}},
+  //         bacias, baciaModo }
+  function unidades(nivel, codigo, ibge, ctx) {
+    if (nivel !== "bacia") return [unidade(nivel, codigo, ibge, ctx)];
+    return bacias(codigo, ibge || ctx.sistemas.get(codigo)?.ibge, ctx);
+  }
   function unidade(nivel, codigo, ibge, ctx) {
     const s = ctx.sistemas.get(codigo);
     const ib = ibge || s?.ibge;
     switch (nivel) {
       case "saneago": return ["SANEAGO", "Saneago"];
+      case "bacia": return bacias(codigo, ib, ctx)[0];
       case "regiao": { const r = ctx.msb?.[ib]; return r ? [r, `Microrregião ${r}`] : [SEM, SEM]; }
       case "escritorio": { const e = s?.escritorios?.[0]; return e ? [e, e] : [SEM, SEM]; }
       case "municipio": return [ib, ctx.municipios.get(ib) || ib];
@@ -91,7 +123,27 @@
   // Níveis que fazem sentido com os dados atuais (os da hierarquia só depois de importada).
   function niveisDisponiveis(ctx) {
     const h = ctx.hierarquia || {};
-    return NIVEIS.filter((n) => !n.hierarquia || Object.values(h).some((x) => x && x[n.id]));
+    return NIVEIS.filter((n) => (!n.hierarquia || Object.values(h).some((x) => x && x[n.id])) && (!n.bacia || ctx.bacias));
+  }
+  // Seletores em cascata (Bacia, Microrregião, Superintendência, Regional, Distrito, Município): cada um começa em
+  // "Todas" ("") e lista só as unidades dos sistemas que passam pelas escolhas dos seletores anteriores.
+  // escolhas = {nivel: chave}; devolve { opcoes: {nivel: [[chave, nome]]}, escolhas (sem as que deixaram de existir),
+  // foco: [{nivel, chave, nome}] } para usar como foco da análise.
+  function cascata(niveis, escolhas, sistemas, ctx) {
+    const opcoes = {}, limpas = {}, foco = [];
+    let restantes = sistemas;
+    for (const nv of niveis) {
+      const m = new Map();
+      for (const s of restantes) for (const [k, n] of unidades(nv, s.codigo, s.ibge, ctx)) if (!m.has(k)) m.set(k, n);
+      opcoes[nv] = [...m].sort((a, b) => (a[0] === SEM) - (b[0] === SEM) || a[1].localeCompare(b[1], "pt-BR"));
+      const k = escolhas?.[nv];
+      if (k && m.has(k)) {
+        limpas[nv] = k;
+        foco.push({ nivel: nv, chave: k, nome: m.get(k) });
+        restantes = restantes.filter((s) => unidades(nv, s.codigo, s.ibge, ctx).some(([x]) => x === k));
+      }
+    }
+    return { opcoes, escolhas: limpas, foco, sistemas: restantes };
   }
 
   // ---------- estatística ----------
@@ -125,7 +177,10 @@
   // Está no foco? O foco pode ser um passo só ou a trilha inteira (todos os passos valem juntos).
   function noFoco(foco, forma, ibge, ctx) {
     if (!foco) return true;
-    for (const p of Array.isArray(foco) ? foco : [foco]) if (p.nivel !== "saneago" && unidade(p.nivel, forma, ibge, ctx)[0] !== p.chave) return false;
+    for (const p of Array.isArray(foco) ? foco : [foco]) {
+      if (p.nivel === "saneago") continue;
+      if (p.nivel === "bacia" ? !unidades("bacia", forma, ibge, ctx).some(([k]) => k === p.chave) : unidade(p.nivel, forma, ibge, ctx)[0] !== p.chave) return false;
+    }
     return true;
   }
   // Município do registro: o do cadastro do sistema (o mesmo que o BI usa para população e cobertura); o do
@@ -149,6 +204,7 @@
     return true;
   }
 
+  const unidadesDo = (nivel, forma, ibge, ctx) => unidades(nivel, forma, ibge, ctx);
   // Agregação do semestral. Devolve total, por unidade do nível, por município, por sistema, por semestre,
   // por grupo, por parâmetro (com o maior resultado em relação ao VMP), matriz parâmetro × unidade e a lista
   // dos resultados acima do VMP.
@@ -162,10 +218,14 @@
       const pk = chaveParam(r.parametro);
       const aval = avalia(r.resultado, r.vmp);
       const ibge = ibgeDe(r, ctx);
-      const [uk, un] = unidade(nivel, r.forma, ibge, ctx);
+      // na bacia, o registro conta em cada bacia do sistema (ou do município): as unidades podem somar mais que o total
+      const uns = unidadesDo(nivel, r.forma, ibge, ctx);
+      const [uk, un] = uns[0];
       soma(total, aval, r.forma, pk);
-      soma(pega(munUnidades, `${ibge}|${uk}`, { ibge, chave: uk }).est, aval, r.forma, pk);
-      soma(pega(unidades, uk, { chave: uk, nome: un }).est, aval, r.forma, pk);
+      for (const [k, n] of uns) {
+        soma(pega(munUnidades, `${ibge}|${k}`, { ibge, chave: k }).est, aval, r.forma, pk);
+        soma(pega(unidades, k, { chave: k, nome: n }).est, aval, r.forma, pk);
+      }
       soma(pega(municipios, ibge, { chave: ibge, nome: ctx.municipios.get(ibge) || ibge }).est, aval, r.forma, pk);
       soma(pega(sistemas, r.forma, { chave: r.forma, nome: ctx.sistemas.get(r.forma)?.nome || r.forma, ibge }).est, aval, r.forma, pk);
       soma(pega(semestres, `${r.ano}/${r.semestre}`, { chave: `${r.ano}/${r.semestre}`, ano: r.ano, s: r.semestre }).est, aval, r.forma, pk);
@@ -179,14 +239,16 @@
       }
       let lm = matriz.get(pk);
       if (!lm) matriz.set(pk, (lm = new Map()));
-      const cel = lm.get(uk) || { avaliados: 0, fora: 0 };
-      if (aval === "fora" || aval === "conforme" || aval === "abaixoLD") cel.avaliados++;
-      if (aval === "fora") cel.fora++;
-      lm.set(uk, cel);
+      for (const [k] of uns) {
+        const cel = lm.get(k) || { avaliados: 0, fora: 0 };
+        if (aval === "fora" || aval === "conforme" || aval === "abaixoLD") cel.avaliados++;
+        if (aval === "fora") cel.fora++;
+        lm.set(k, cel);
+      }
       if (aval === "fora") {
         const razao = r.vmp ? r.resultado / r.vmp : null, sus = suspeito(razao);
         if (sus) { suspeitos++; p.suspeitos = (p.suspeitos || 0) + 1; }
-        foras.push({ ...r, ibge, origem: r.origem?.tipo || origem, razao, suspeito: sus, unidadeChave: uk, unidadeNome: un });
+        foras.push({ ...r, ibge, origem: r.origem?.tipo || origem, razao, suspeito: sus, unidadeChave: uk, unidadeNome: uns.map((x) => x[1]).join(" / ") });
       }
     }
     // nome do parâmetro = grafia mais usada
@@ -252,8 +314,8 @@
       if (f.foco && !noFoco(f.foco, r.forma, ibge, ctx)) continue;
       const c = classificaVig(r.parametro, r.resultado);
       if (!c.tipo) continue;
-      const [uk, un] = unidade(nivel, r.forma, ibge, ctx);
-      for (const [m, k, nome] of [[null, null, null], [unidades, uk, un], [municipios, ibge, ctx.municipios.get(ibge) || ibge]]) {
+      const alvos = [[null, null, null], ...unidadesDo(nivel, r.forma, ibge, ctx).map(([k, n]) => [unidades, k, n]), [municipios, ibge, ctx.municipios.get(ibge) || ibge]];
+      for (const [m, k, nome] of alvos) {
         let alvo = total;
         if (m) { let u = m.get(k); if (!u) m.set(k, (u = { chave: k, nome, tipos: {} })); alvo = u.tipos; }
         const e = alvo[c.tipo] || (alvo[c.tipo] = nova());
@@ -308,6 +370,6 @@
     return { ok: true, hierarquia: h, aplicadas, sistemas: Object.keys(h).length, problemas, colunas: col };
   }
 
-  return { chaveParam, eTratada, eCaptacao, AVALIACOES, avalia, AGROTOXICOS, agrotoxico, NIVEIS, unidade, niveisDisponiveis,
+  return { chaveParam, eTratada, eCaptacao, AVALIACOES, avalia, AGROTOXICOS, agrotoxico, NIVEIS, unidade, unidades, niveisDisponiveis, cascata, MODOS_BACIA,
     taxa, novaEst, somaEst: soma, tabelaParametros, ibgeDe, SUSPEITO, suspeito, registros, noFoco, passa, agrega, LIMITES_VIG, NOMES_VIG, classificaVig, agregaVigilancia, lerHierarquia };
 });

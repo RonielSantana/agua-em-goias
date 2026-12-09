@@ -75,6 +75,13 @@ const Mapas = (() => {
     }
     return s;
   }
+  function rotulosBacias(gb, proj, foco) {
+    const so = (foco || []).find((t) => t.nivel === "bacia")?.chave;
+    return gb.features.filter((f) => !so || f.properties.id === so).map((f) => {
+      const [x, y] = proj(d3.geoCentroid(f));
+      return `<text class="rotulo-bacia" x="${x}" y="${y}">${esc(f.properties.nome)}</text>`;
+    }).join("");
+  }
   function rotulosMsb(geo, msb, proj) {
     let s = "";
     for (const reg of REGIOES) {
@@ -133,7 +140,10 @@ const Mapas = (() => {
     } else {
       for (const f of geo.features) svg += `<path class="mun base" d="${caminho(f)}"><title>${esc(f.properties.nome)}</title></path>`;
     }
-    svg += contornoMsb(geo, msb, caminho);
+    // bacias (UPGRHs): contorno e nome quando o agrupamento ou o recorte é por bacia
+    const comBacia = ctx.bacias && (nivel === "bacia" || (foco || []).some((t) => t.nivel === "bacia"));
+    if (comBacia) svg += ctx.bacias.geo.features.map((f) => `<path class="bacia" d="${caminho(f)}"/>`).join("");
+    else svg += contornoMsb(geo, msb, caminho);
 
     if (modo === "simbolos") {
       const pts = pontosDasUnidades(r, nivel, centro);
@@ -163,8 +173,9 @@ const Mapas = (() => {
       for (const f of geo.features) { const u = muns.get(f.properties.ibge); if (u) svg += `<path class="mun dado" d="${caminho(f)}" fill="transparent"${interativo ? ` data-mun="${f.properties.ibge}"` : ""}><title>${esc(dica(u))}</title></path>`; }
       sub = "Densidade dos resultados acima do VMP, a partir do centro de cada município (peso = quantidade de resultados acima do VMP).";
     }
-    svg += rotulosMsb(geo, msb, proj) + "</svg>";
-    legenda += `<div><b>Regiões</b>Linhas tracejadas: limites das Microrregiões de Saneamento Básico (LC estadual nº 182/2023).</div>`;
+    svg += (comBacia ? rotulosBacias(ctx.bacias.geo, proj, foco) : rotulosMsb(geo, msb, proj)) + "</svg>";
+    legenda += comBacia ? `<div><b>Bacias</b>Linhas azuis: limites das 11 bacias (UPGRHs do Plano Estadual de Recursos Hídricos de Goiás).</div>`
+      : `<div><b>Regiões</b>Linhas tracejadas: limites das Microrregiões de Saneamento Básico (LC estadual nº 182/2023).</div>`;
     return { svg, legenda, titulo: TITULOS[modo], sub };
   }
 

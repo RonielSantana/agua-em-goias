@@ -72,6 +72,18 @@ const BI = (() => {
 
     const muda = () => desenha();
     $("bi-nivel").onchange = (e) => { B.nivel = e.target.value; muda(); };
+    // recorte em cascata: cada seletor vira (ou deixa de ser) um passo da trilha; "Todas" tira o passo
+    $("bi-cascata").onchange = (e) => {
+      const sel = e.target;
+      if (sel.dataset.modo != null) { E.baciaModo = sel.value; if (window.Rel) Rel.baciaMudou?.(); muda(); return; }
+      const nv = sel.dataset.nivel; if (!nv) return;
+      const i = B.trilha.findIndex((t) => t.nivel === nv), passo = { nivel: nv, chave: sel.value, nome: "" };
+      if (!sel.value) { if (i >= 0) B.trilha.splice(i, 1); }
+      else if (i >= 0) B.trilha[i] = passo;
+      else { const j = B.trilha.findIndex((t) => t.nivel === "sistema"); if (j >= 0) B.trilha.splice(j, 0, passo); else B.trilha.push(passo); }
+      if (sel.value && B.nivel === nv) B.nivel = proximoNivel(nv);
+      muda();
+    };
     $("bi-ano-ini").onchange = (e) => { B.anoIni = +e.target.value; if (B.anoIni > B.anoFim) { B.anoFim = B.anoIni; $("bi-ano-fim").value = B.anoFim; } muda(); };
     $("bi-ano-fim").onchange = (e) => { B.anoFim = +e.target.value; if (B.anoFim < B.anoIni) { B.anoIni = B.anoFim; $("bi-ano-ini").value = B.anoIni; } muda(); };
     $("bi-origem").onchange = (e) => { B.origem = e.target.value; muda(); };
@@ -123,12 +135,34 @@ const BI = (() => {
   // Desce um nível a partir da unidade clicada.
   function detalha(chave, nome, nivel = B.nivel) {
     if (B.trilha.some((t) => t.nivel === nivel)) return; // um passo por nível: a trilha inteira filtra
+    // unidade que não está no cadastro (sistema ou município só do complemento) não entra na cascata: ignora o clique
+    if (NIVEIS_CASCATA.has(nivel) && B.cascata && !B.cascata.opcoes[nivel]?.some(([k]) => k === chave)) return;
     if (nivel === "sistema") { B.trilha.push({ nivel, chave, nome }); B.nivel = "sistema"; desenha(); $("bi-sist-cartao").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-    const niveis = A.niveisDisponiveis(contexto()).map((n) => n.id);
     B.trilha.push({ nivel, chave, nome });
-    const depois = niveis.slice(niveis.indexOf(nivel) + 1).filter((n) => !B.trilha.some((t) => t.nivel === n));
-    B.nivel = depois.includes("municipio") && ["regiao", "escritorio", "saneago"].includes(nivel) && !depois.some((n) => ["superintendencia", "regional", "distrito"].includes(n)) ? "municipio" : depois[0] || "sistema";
+    B.nivel = proximoNivel(nivel);
     desenha();
+  }
+  // Nível de agrupamento depois de escolher uma unidade de `nivel` (o seguinte que ainda não está na trilha).
+  function proximoNivel(nivel) {
+    const niveis = A.niveisDisponiveis(contexto()).map((n) => n.id);
+    const depois = niveis.slice(niveis.indexOf(nivel) + 1).filter((n) => !B.trilha.some((t) => t.nivel === n));
+    return depois.includes("municipio") && ["regiao", "escritorio", "saneago", "bacia"].includes(nivel) && !depois.some((n) => ["superintendencia", "regional", "distrito"].includes(n)) ? "municipio" : depois[0] || "sistema";
+  }
+  const escolhasDaTrilha = () => Object.fromEntries(B.trilha.filter((t) => NIVEIS_CASCATA.has(t.nivel)).map((t) => [t.nivel, t.chave]));
+  // Refaz a trilha pelos seletores em cascata: tira as escolhas que deixaram de existir (outra hierarquia, outro
+  // modo de bacia, escolha anterior que mudou) e o sistema que ficou fora do recorte. Desenha os seletores.
+  function ajustaTrilha() {
+    const outros = B.trilha.filter((t) => !NIVEIS_CASCATA.has(t.nivel) && t.nivel !== "sistema");
+    const ctx = contexto(), base = E.sistemas.filter((s) => A.noFoco(outros.length ? outros : null, s.codigo, s.ibge, ctx));
+    const c = (B.cascata = desenhaCascata("bi-cascata", escolhasDaTrilha(), base));
+    const sist = B.trilha.find((t) => t.nivel === "sistema");
+    // sistema fora do cadastro (só no complemento) fica enquanto o recorte o aceitar pelo próprio código
+    const fica = sist && (ctx.sistemas.has(sist.chave) ? c.sistemas.some((s) => s.codigo === sist.chave) : A.noFoco(c.foco.length ? c.foco : null, sist.chave, undefined, ctx));
+    // a ordem da trilha segue a dos cliques; os passos da cascata ficam no lugar e com o nome atualizado
+    const nome = new Map(c.foco.map((t) => [t.nivel, t]));
+    const nova = B.trilha.filter((t) => (NIVEIS_CASCATA.has(t.nivel) ? nome.has(t.nivel) : t.nivel !== "sistema" || fica)).map((t) => nome.get(t.nivel) || t);
+    if (sist && !fica && B.nivel === "sistema") B.nivel = proximoNivel(nova.at(-1)?.nivel || "saneago");
+    B.trilha = nova;
   }
 
   // Foco direto num sistema (busca ou link do painel Água em Goiás).
@@ -162,10 +196,11 @@ const BI = (() => {
       if (!A.noFoco(f.foco, s.codigo, s.ibge, ctx)) continue;
       const c = cob.get(s.codigo);
       if (!c || !c.exigiveis) continue;
-      const [uk, un] = A.unidade(B.nivel, s.codigo, s.ibge, ctx);
-      const u = porUnid.get(uk) || { chave: uk, nome: un, sistemas: [], pop: 0, cobs: [] };
-      u.sistemas.push(s.codigo); u.pop += s.anos[E.ultimoAnoCadastro] || 0; u.cobs.push(c);
-      porUnid.set(uk, u);
+      for (const [uk, un] of A.unidades(B.nivel, s.codigo, s.ibge, ctx)) { // na bacia, pode ser mais de uma
+        const u = porUnid.get(uk) || { chave: uk, nome: un, sistemas: [], pop: 0, cobs: [] };
+        u.sistemas.push(s.codigo); u.pop += s.anos[E.ultimoAnoCadastro] || 0; u.cobs.push(c);
+        porUnid.set(uk, u);
+      }
     }
     r.cadastro = porUnid;
     r.f = f;
@@ -176,6 +211,7 @@ const BI = (() => {
   function desenha() {
     if (!B.pronto) return;
     const ctx = contexto();
+    ajustaTrilha();
     const niveis = A.niveisDisponiveis(ctx).filter((n) => !B.trilha.some((t) => t.nivel === n.id) || n.id === B.nivel);
     if (!niveis.some((n) => n.id === B.nivel)) B.nivel = niveis.some((n) => n.id === "regiao") ? "regiao" : niveis[0].id;
     opcoes($("bi-nivel"), niveis.map((n) => [n.id, n.nome]), B.nivel);
@@ -192,7 +228,9 @@ const BI = (() => {
   function desenhaKpis() {
     const r = B.ultimo, t = r.total;
     const popNC = [...t.sistemasNC].reduce((a, c) => a + (contexto().sistemas.get(c)?.anos[E.ultimoAnoCadastro] || 0), 0);
-    const cob = M.soma([...r.cadastro.values()].flatMap((u) => u.cobs));
+    // um sistema em duas bacias aparece nas duas unidades: no total, conta uma vez
+    const porSist = new Map(); for (const u of r.cadastro.values()) u.sistemas.forEach((s, i) => porSist.set(s, u.cobs[i]));
+    const cob = M.soma([...porSist.values()]);
     const ec = r.vig?.total?.ecoli;
     const k = [
       ["Análises avaliadas", fmt(t.avaliados), `${fmt(t.registros)} registros · ${fmt(t.abaixoLD)} abaixo do LD/LQ`],
@@ -315,7 +353,10 @@ const BI = (() => {
     const l = linhasSistema(), fora = l.filter((p) => p.fora).length;
     const rotPontos = { tratada: "água tratada", captacao: "captação (água bruta: VMP só de comparação)", todos: "todos os pontos" }[B.pontos];
     $("bi-sist-titulo").textContent = `Parâmetros de ${s?.nome || cod}`;
-    $("bi-sist-sub").textContent = `${cod}${s?.tipo ? " · " + s.tipo : ""} · ${mun} · ${B.anoIni}–${B.anoFim} · ${rotPontos}${s?.anos?.[E.ultimoAnoCadastro] ? ` · população ${fmt(s.anos[E.ultimoAnoCadastro])} (cadastro ${E.ultimoAnoCadastro})` : ""}. ${fmt(l.length)} parâmetro(s), ${fmt(fora)} com resultado acima do VMP.`;
+    // bacia do sistema: sempre pela captação (o modo escolhido vale para o agrupamento, não para o sistema)
+    const bc = E.bacias?.sistemas?.[cod], bm = E.bacias?.municipios?.[s?.ibge];
+    const bacia = !E.bacias ? "" : bc ? ` · bacia ${bc.bacias.map((b) => E.bacias.nomes[b]).join(" e ")} (captação${bc.proxima ? `, a mais próxima até ${E.bacias.raioKm} km` : ""})` : bm?.sede ? ` · bacia ${E.bacias.nomes[bm.sede]} (sede do município: sem ponto de captação válido no SISAGUA)` : "";
+    $("bi-sist-sub").textContent = `${cod}${s?.tipo ? " · " + s.tipo : ""} · ${mun}${bacia} · ${B.anoIni}–${B.anoFim} · ${rotPontos}${s?.anos?.[E.ultimoAnoCadastro] ? ` · população ${fmt(s.anos[E.ultimoAnoCadastro])} (cadastro ${E.ultimoAnoCadastro})` : ""}. ${fmt(l.length)} parâmetro(s), ${fmt(fora)} com resultado acima do VMP.`;
     const painel = $("bi-sist-painel");
     painel.hidden = !s?.ibge;
     if (s?.ibge) painel.href = `../#m=${encodeURIComponent(s.ibge)}&aba=semestral&sistema=${encodeURIComponent(cod)}`;

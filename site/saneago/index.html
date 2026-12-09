@@ -119,6 +119,7 @@
         <label class="campo">Origem<select id="bi-origem"><option value="todas">SISAGUA e complemento</option><option value="SISAGUA">Só SISAGUA</option><option value="PDF">Só complemento (PDF e laboratório)</option></select></label>
         <label class="caixa campo-caixa"><input type="checkbox" id="bi-vig" checked> Vigilância (Secretaria de Saúde)</label>
       </div>
+      <div class="barra cascata" id="bi-cascata" aria-label="Recorte: bacia, microrregião, hierarquia e município"></div>
       <div class="barra">
         <label class="campo busca">Ver um sistema
           <input id="bi-sistema" list="bi-sistemas-lista" placeholder="Digite o nome, o código ou o município e escolha o sistema" autocomplete="off">
@@ -187,11 +188,13 @@
     <div class="cartao nao-imprime" id="rel-form">
       <div class="cartao-cab"><div><h2>Montar o relatório</h2><p class="sub">Escolha o recorte e o nível de detalhe. O relatório sai nesta página; depois é só <b>Imprimir → Salvar como PDF</b>.</p></div></div>
       <div class="barra">
-        <label class="campo">Abrangência<select id="rel-abr-nivel"></select></label>
-        <div class="campo busca">Qual
+        <div class="barra cascata" id="rel-cascata" aria-label="Recorte: bacia, microrregião, hierarquia e município"></div>
+      </div>
+      <div class="barra">
+        <div class="campo busca">Sistema
           <div class="qual">
-            <input id="rel-abr-busca" type="search" placeholder="Digite nome, município ou código" autocomplete="off" aria-label="Buscar na lista Qual" disabled>
-            <select id="rel-abr-unidade" aria-label="Qual" disabled></select>
+            <input id="rel-abr-busca" type="search" placeholder="Digite nome, município ou código" autocomplete="off" aria-label="Buscar sistema">
+            <select id="rel-abr-unidade" aria-label="Sistema"></select>
           </div>
         </div>
         <label class="campo">Detalhar por<select id="rel-quebra"></select></label>

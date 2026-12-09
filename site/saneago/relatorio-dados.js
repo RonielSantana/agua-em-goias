@@ -56,7 +56,7 @@
     for (const { r, origem } of A.registros(d.fontes)) {
       if (!A.passa(r, origem, f, ctx)) continue;
       const pk = A.chaveParam(r.parametro), aval = A.avalia(r.resultado, r.vmp), ibge = A.ibgeDe(r, ctx);
-      const [uk, un] = A.unidade(quebra, r.forma, ibge, ctx);
+      const uns = A.unidades(quebra, r.forma, ibge, ctx); // na bacia, o sistema pode estar em mais de uma
       let p = P.get(pk);
       if (!p) P.set(pk, (p = { valores: [], sem: new Map(), uni: new Map(), vmps: new Map(), todos: [] }));
       if (aval === "fora" || aval === "conforme" || aval === "semRef") p.valores.push(Number(r.resultado));
@@ -64,17 +64,17 @@
       const sk = `${r.ano}/${r.semestre}`;
       let s = p.sem.get(sk); if (!s) p.sem.set(sk, (s = { chave: sk, ano: r.ano, s: r.semestre, est: A.novaEst(), max: null }));
       A.somaEst(s.est, aval, r.forma, pk);
-      let u = p.uni.get(uk); if (!u) p.uni.set(uk, (u = { chave: uk, nome: un, est: A.novaEst(), max: null }));
-      A.somaEst(u.est, aval, r.forma, pk);
-      if ((aval === "fora" || aval === "conforme") && r.vmp) {
-        const razao = r.resultado / r.vmp;
-        if (!s.max || razao > s.max.razao) s.max = { razao, resultado: r.resultado };
-        if (!u.max || razao > u.max.razao) u.max = { razao, resultado: r.resultado };
-      }
+      const razao = (aval === "fora" || aval === "conforme") && r.vmp ? r.resultado / r.vmp : null;
+      if (razao != null && (!s.max || razao > s.max.razao)) s.max = { razao, resultado: r.resultado };
       const grp = r.grupo || "(sem grupo)";
       let gu = grupoUni.get(grp); if (!gu) grupoUni.set(grp, (gu = new Map()));
-      let ge = gu.get(uk); if (!ge) gu.set(uk, (ge = { chave: uk, nome: un, est: A.novaEst() }));
-      A.somaEst(ge.est, aval, r.forma, pk);
+      for (const [uk, un] of uns) {
+        let u = p.uni.get(uk); if (!u) p.uni.set(uk, (u = { chave: uk, nome: un, est: A.novaEst(), max: null }));
+        A.somaEst(u.est, aval, r.forma, pk);
+        if (razao != null && (!u.max || razao > u.max.razao)) u.max = { razao, resultado: r.resultado };
+        let ge = gu.get(uk); if (!ge) gu.set(uk, (ge = { chave: uk, nome: un, est: A.novaEst() }));
+        A.somaEst(ge.est, aval, r.forma, pk);
+      }
       if (listar) p.todos.push({ data: r.data, ano: r.ano, semestre: r.semestre, forma: r.forma, ibge, ponto: r.ponto, resultado: r.resultado, vmp: r.vmp, unidade: r.unidade, aval, origem: r.origem?.tipo || origem });
     }
 
@@ -105,22 +105,23 @@
     }));
 
     // cobertura dos semestrais (não depende do filtro de parâmetros) e sistemas sem nenhum resultado no período
-    const sems = semestresDoPeriodo(op, d.ultimo), cobUni = new Map(), semDado = [];
+    const sems = semestresDoPeriodo(op, d.ultimo), cobUni = new Map(), semDado = [], cobTodos = [];
     let pop = 0, nSist = 0;
     for (const s of d.sistemas) {
       if (!A.noFoco(f.foco, s.codigo, s.ibge, ctx)) continue;
       const c = M.cobertura(s, sems, d.pres, d.ultimoAnoCadastro, d.ultimo);
       if (!c.exigiveis) continue;
-      nSist++; pop += s.anos?.[d.ultimoAnoCadastro] || 0;
-      const [uk, un] = A.unidade(quebra, s.codigo, s.ibge, ctx);
-      const u = cobUni.get(uk) || { chave: uk, nome: un, sistemas: 0, pop: 0, cobs: [] };
-      u.sistemas++; u.pop += s.anos?.[d.ultimoAnoCadastro] || 0; u.cobs.push(c);
-      cobUni.set(uk, u);
+      nSist++; pop += s.anos?.[d.ultimoAnoCadastro] || 0; cobTodos.push(c);
+      for (const [uk, un] of A.unidades(quebra, s.codigo, s.ibge, ctx)) {
+        const u = cobUni.get(uk) || { chave: uk, nome: un, sistemas: 0, pop: 0, cobs: [] };
+        u.sistemas++; u.pop += s.anos?.[d.ultimoAnoCadastro] || 0; u.cobs.push(c);
+        cobUni.set(uk, u);
+      }
       if (!c.comDado) semDado.push({ codigo: s.codigo, nome: s.nome, municipio: ctx.municipios.get(s.ibge) || s.ibge, exigiveis: c.exigiveis });
     }
     const cobertura = {
       semestres: sems, sistemas: nSist, pop,
-      total: M.soma([...cobUni.values()].flatMap((u) => u.cobs)),
+      total: M.soma(cobTodos), // um sistema em duas bacias conta uma vez no total
       unidades: [...cobUni.values()].map((u) => ({ ...u, cob: M.soma(u.cobs), cobs: undefined })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
     };
     semDado.sort((a, b) => a.municipio.localeCompare(b.municipio, "pt-BR") || a.nome.localeCompare(b.nome, "pt-BR"));
@@ -143,6 +144,8 @@
     return { nome: op.foco.map((t) => t.nome).join(" › "), curto: ult.nome, nivel: ult.nivel };
   }
   // Frase com os filtros, para a capa e o método.
+  const NOMES_BACIA = { captacao: "captação da ETA (pontos de captação do SISAGUA; sem ponto válido, a sede do município)", sede: "sede do município", toca: "território do município (todas as bacias em que ele tem área)" };
+  const usaBacia = (op) => op.quebra === "bacia" || (op.foco || []).some((t) => t.nivel === "bacia");
   function descricaoFiltros(op) {
     const p = op.params || { modo: "todos" };
     const par = p.modo === "grupo" ? `grupo ${p.grupo}` : p.modo === "agro" ? `agrotóxicos${p.classe ? `, classe ${minusculo(p.classe)}` : ""}${p.grupoQuimico ? `, grupo químico ${minusculo(p.grupoQuimico)}` : ""}`
@@ -151,6 +154,7 @@
       ["Período", op.anoIni === op.anoFim ? String(op.anoIni) : `${op.anoIni} a ${op.anoFim}`],
       ["Abrangência", abrangencia(op).nome],
       ["Detalhamento", !op.quebra || op.quebra === "saneago" ? "sem detalhamento (só o total do recorte)" : nomeNivel(op.quebra)],
+      ...(usaBacia(op) ? [["Bacia definida pela", NOMES_BACIA[op.baciaModo || "captacao"]]] : []),
       ["Pontos", NOMES_PONTOS[op.pontos || "tratada"]],
       ["Parâmetros", par],
       ["Resultados", op.dados === "fora" ? "só os acima do VMP, parâmetro a parâmetro" : "todos"],
